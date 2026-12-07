@@ -37,7 +37,12 @@ jobs:
       - name: Verifica credenciais
         id: creds
         run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "ok=false" >> "$GITHUB_OUTPUT"; echo "::notice::CLOUDFLARE_API_TOKEN ausente: deploy ignorado."; else echo "ok=true" >> "$GITHUB_OUTPUT"; fi
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "ok=false" >> "$GITHUB_OUTPUT"; echo "::notice::CLOUDFLARE_API_TOKEN ausente: deploy ignorado."; exit 0; fi
+          # Token presente: o build PRECISA das chaves públicas do Firebase, senão o site sai sem login (e sobrescreve um deploy bom).
+          missing=""
+          for v in VITE_FIREBASE_API_KEY VITE_FIREBASE_AUTH_DOMAIN VITE_FIREBASE_APP_ID VITE_FIREBASE_PROJECT_ID; do [ -n "${!v}" ] || missing="$missing $v"; done
+          if [ -n "$missing" ]; then echo "::error::Deploy abortado: faltam variáveis do GitHub (Settings > Secrets and variables > Actions > Variables):$missing"; exit 1; fi
+          echo "ok=true" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         if: steps.creds.outputs.ok == 'true'
       - uses: pnpm/action-setup@v4
