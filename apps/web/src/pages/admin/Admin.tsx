@@ -5,6 +5,7 @@ import { api, errMsg } from "../../lib/api";
 import { fmtDateTime } from "../../lib/dates";
 import { useAuth } from "../../lib/auth";
 import { Agenda } from "./Agenda";
+import { Home } from "./Home";
 import { Professionals, Services } from "./Catalog";
 import { AdminContext, orgPath, type UnitInfo } from "./ctx";
 import { Automation } from "./Automation";
@@ -77,14 +78,14 @@ function Panel({ orgs }: { orgs: [string, string][] }) {
   useEffect(() => { setUnits(null); setPerms(null); void reloadUnits(); }, [reloadUnits]);
 
   const ctx = useMemo(() => units && perms ? { orgId, orgName, units, perms, can: (p: string) => perms.has(p), reloadUnits } : null, [orgId, orgName, units, perms, reloadUnits]);
-  const tabs: [string, string, string?][] = [["agenda", "Agenda"], ["profissionais", "Equipe de trabalho", "catalog.read"], ["servicos", "Serviços", "catalog.read"], ["clientes", "Clientes", "customer.read"], ["acessos", "Acessos", "user.manage"], ["relatorios", "Relatórios", "report.read"], ["financeiro", "Financeiro", "finance.read"], ["estoque", "Estoque", "stock.read"], ["conversas", "Conversas", "chat.read"], ["campanhas", "Campanhas", "marketing.manage"], ["automacao", "Automação", "org.manage"], ["ia", "IA", "ai.use"], ["rede", "Rede", "org.manage"], ["plano", "Plano", "org.manage"], ["avisos", "Avisos"], ["ajustes", "Ajustes", "agenda.read"]];
+  const tabs: [string, string, string?][] = [["inicio", "Início"], ["agenda", "Agenda"], ["profissionais", "Equipe de trabalho", "catalog.read"], ["servicos", "Serviços", "catalog.read"], ["clientes", "Clientes", "customer.read"], ["acessos", "Acessos", "user.manage"], ["relatorios", "Relatórios", "report.read"], ["financeiro", "Financeiro", "finance.read"], ["estoque", "Estoque", "stock.read"], ["conversas", "Conversas", "chat.read"], ["campanhas", "Campanhas", "marketing.manage"], ["automacao", "Automação", "org.manage"], ["ia", "IA", "ai.use"], ["rede", "Rede", "org.manage"], ["plano", "Plano", "org.manage"], ["avisos", "Avisos"], ["ajustes", "Ajustes", "agenda.read"]];
 
   return (
     <div className="mx-auto max-w-3xl px-4 pb-24 pt-[max(1rem,env(safe-area-inset-top))]">
       <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <Link to="/"><Logo /></Link>
         <div className="flex items-center gap-2 text-sm">
-          {orgs.length > 1 ? <select aria-label="Organização" className="min-h-11 rounded-xl border border-line bg-coal px-2" value={orgId} onChange={(e) => { setOrgId(e.target.value); safeSet(e.target.value); }}>{orgs.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select> : <span className="text-mute">{orgName}</span>}
+          {orgs.length > 1 ? <select aria-label="Organização" className="min-h-11 rounded-xl border border-white/10 bg-white/10 px-2" value={orgId} onChange={(e) => { setOrgId(e.target.value); safeSet(e.target.value); }}>{orgs.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select> : <span className="text-mute">{orgName}</span>}
           <Link to="/c" className="text-mute underline">Cliente</Link>
           <button className="min-h-11 text-mute underline" onClick={() => auth.signOut()}>Sair</button>
         </div>
@@ -95,11 +96,12 @@ function Panel({ orgs }: { orgs: [string, string][] }) {
         <AdminContext.Provider value={ctx}>
           <nav aria-label="Seções" className="mb-4 flex gap-1 overflow-x-auto pb-1">
             {tabs.filter(([, , p]) => !p || perms!.has(p) || (p === "agenda.read" && (perms!.has("agenda.read_own") || perms!.has("agenda.read")))).map(([to, label]) => (
-              <NavLink key={to} to={to} className={({ isActive }) => `min-h-11 shrink-0 rounded-xl px-3 py-2 text-sm ${isActive ? "bg-amber font-semibold text-ink" : "bg-panel text-cream"}`}>{label}</NavLink>
+              <NavLink key={to} to={`/app/${to}`} className={({ isActive }) => `pill min-h-11 shrink-0 px-4 py-2.5 text-sm ${isActive ? "pill-on" : ""}`}>{label}</NavLink>
             ))}
           </nav>
           <Routes>
-            <Route index element={<Navigate to="agenda" replace />} />
+            <Route index element={<Navigate to="/app/inicio" replace />} />
+            <Route path="inicio" element={<Home />} />
             <Route path="agenda" element={<Agenda />} />
             <Route path="profissionais" element={<Professionals />} />
             <Route path="servicos" element={<Services />} />

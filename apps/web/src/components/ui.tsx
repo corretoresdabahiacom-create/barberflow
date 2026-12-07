@@ -3,14 +3,14 @@ import { useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type Rea
 
 export function Button({ variant = "primary", className = "", ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "ghost" | "danger" }) {
   const v = {
-    primary: "bg-amber text-ink hover:bg-amber-dark font-semibold",
-    ghost: "bg-panel text-cream hover:bg-line border border-line",
+    primary: "bg-gradient-to-b from-[#ffd166] to-[#e8a23a] text-ink font-semibold shadow-[0_6px_20px_-6px_rgba(242,177,52,0.6)] hover:brightness-105",
+    ghost: "bg-white/10 text-cream hover:bg-white/15 border border-white/10 backdrop-blur",
     danger: "bg-bad/90 text-ink hover:bg-bad font-semibold",
   }[variant];
-  return <button {...p} className={`min-h-11 rounded-xl px-4 py-2 text-sm transition disabled:opacity-50 disabled:cursor-not-allowed ${v} ${className}`} />;
+  return <button {...p} className={`min-h-11 rounded-2xl px-4 py-2 text-sm transition active:scale-[.98] disabled:opacity-50 disabled:cursor-not-allowed ${v} ${className}`} />;
 }
 
-const field = "w-full min-h-11 rounded-xl border border-line bg-coal px-3 py-2 text-cream placeholder:text-mute/70";
+const field = "w-full min-h-11 rounded-2xl border border-white/10 bg-white/[0.07] px-3.5 py-2 text-cream placeholder:text-mute/70 backdrop-blur focus:border-amber/60 focus:outline-none";
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <label className="block space-y-1">
@@ -25,12 +25,12 @@ export const Select = (p: SelectHTMLAttributes<HTMLSelectElement>) => <select {.
 export const Textarea = (p: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea {...p} className={`${field} ${p.className ?? ""}`} />;
 
 export const Card = ({ children, className = "" }: { children: ReactNode; className?: string }) => (
-  <div className={`rounded-2xl border border-line bg-panel p-4 ${className}`}>{children}</div>
+  <div className={`glass p-4 ${className}`}>{children}</div>
 );
 
 export function Notice({ kind = "info", children }: { kind?: "info" | "error" | "ok" | "warn"; children: ReactNode }) {
   const c = { info: "border-line text-cream", error: "border-bad/60 text-bad", ok: "border-ok/60 text-ok", warn: "border-amber/60 text-amber" }[kind];
-  return <div role={kind === "error" ? "alert" : "status"} className={`rounded-xl border bg-coal px-3 py-2 text-sm ${c}`}>{children}</div>;
+  return <div role={kind === "error" ? "alert" : "status"} className={`rounded-2xl border bg-white/[0.06] px-3.5 py-2.5 text-sm backdrop-blur ${c}`}>{children}</div>;
 }
 
 export const Spinner = () => <div role="status" aria-label="Carregando" className="mx-auto my-8 size-8 animate-spin rounded-full border-4 border-line border-t-amber" />;

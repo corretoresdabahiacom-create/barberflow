@@ -48,3 +48,8 @@ Fase 4: IA gratuita (Gemini e outras; Grok integrado, mas pago). Repositório ú
 
 ## Riscos abertos
 Limite de CPU do plano Free; rate limit em memória é só freio; `batch()` do D1 só comprovado no emulador (a Fase 2 depende dele em conclusão de atendimento, caixa e estoque); CSP não validada com o login real do Firebase.
+
+## 2026-12-07 — Painel inicial e visual
+- Nova aba **Início** (padrão do painel): número de agendamentos do dia, próximo cliente, hora a hora, próximos 7 dias, primeiros passos (unidade, serviços, equipe, horários) e link de agendamento com compartilhar.
+- Visual "vidro sobre degradê" (estilo app de clima) em todo o app, mantendo a paleta âmbar/café. Verificado só em captura de tela com dados simulados; não testado com dados reais.
+- Corrigido o menu do painel, que empilhava o endereço (`/app/agenda/agenda/...`) e dava "Página não encontrada".

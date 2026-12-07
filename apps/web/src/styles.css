@@ -15,7 +15,27 @@
 }
 
 html, body, #root { min-height: 100%; }
-body { background: var(--color-ink); color: var(--color-cream); font-family: var(--font-sans); -webkit-tap-highlight-color: transparent; }
+body {
+  color: var(--color-cream); font-family: var(--font-sans); -webkit-tap-highlight-color: transparent; -webkit-font-smoothing: antialiased;
+  background:
+    radial-gradient(60rem 38rem at 85% -8%, rgba(242,177,52,0.22), transparent 60%),
+    radial-gradient(46rem 34rem at -10% 18%, rgba(214,95,60,0.16), transparent 62%),
+    radial-gradient(50rem 40rem at 50% 115%, rgba(242,177,52,0.10), transparent 60%),
+    linear-gradient(180deg, #1c1511 0%, #14110f 55%, #100d0b 100%);
+  background-attachment: fixed;
+}
+/* Estilo "clima": vidro fosco sobre fundo em degradê */
+.glass { border-radius: 1.75rem; border: 1px solid rgba(255,255,255,0.10); background: rgba(255,255,255,0.065); backdrop-filter: blur(22px) saturate(140%); -webkit-backdrop-filter: blur(22px) saturate(140%); box-shadow: 0 10px 30px -14px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.06); }
+.pill { border-radius: 9999px; border: 1px solid rgba(255,255,255,0.10); background: rgba(255,255,255,0.07); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); color: var(--color-cream); transition: background .2s; }
+.pill:hover { background: rgba(255,255,255,0.12); }
+.pill-on { background: linear-gradient(180deg, #ffd166, #e8a23a); color: #14110f; font-weight: 600; border-color: transparent; box-shadow: 0 6px 18px -8px rgba(242,177,52,0.7); }
+.sky { border: 1px solid rgba(255,255,255,0.12); background:
+    radial-gradient(22rem 14rem at 80% 0%, rgba(255,209,102,0.55), transparent 65%),
+    radial-gradient(20rem 16rem at 5% 100%, rgba(214,95,60,0.45), transparent 65%),
+    linear-gradient(160deg, #4a3320 0%, #2b1f17 55%, #1c1511 100%);
+  box-shadow: 0 24px 50px -24px rgba(242,177,52,0.35), inset 0 1px 0 rgba(255,255,255,0.12); }
 :focus-visible { outline: 2px solid var(--color-amber); outline-offset: 2px; }
 button, a, input, select, textarea { touch-action: manipulation; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+@media (prefers-reduced-transparency: reduce) { .glass, .pill { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--color-panel); } }
