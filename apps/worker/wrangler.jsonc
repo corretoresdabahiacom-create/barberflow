@@ -24,7 +24,7 @@
     "ENVIRONMENT": "production",
     "APP_NAME": "NaRégua",
     "FIREBASE_PROJECT_ID": "barberflow-1d257",
-    "TURNSTILE_SITE_KEY": "",
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAGkpGcI9yRkIZU-r",
     "ALLOWED_ORIGINS": "",
     "PLATFORM_ADMIN_EMAILS": ""
   }
