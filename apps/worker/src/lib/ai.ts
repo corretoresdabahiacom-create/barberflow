@@ -1,4 +1,4 @@
-import type { AiClient, AiRequest, AiResult, Env } from "../env";
+import type { AiClient, AiRequest, AiResult, Env, OrgAiProvider } from "../env";
 
 /**
  * Cadeia de provedores de IA (fallback). NENHUM deles foi chamado de verdade nesta fase (sem chaves):
@@ -6,6 +6,8 @@ import type { AiClient, AiRequest, AiResult, Env } from "../env";
  * Todos têm timeout; qualquer erro/vazio passa para o próximo.
  */
 export const AI_TIMEOUT_MS = 15_000;
+/** Teto de tempo da cadeia inteira: com muitos provedores, ninguém espera minutos. */
+export const AI_CHAIN_BUDGET_MS = 55_000;
 export const DEFAULT_ORDER = ["gemini", "groq", "openrouter", "workers-ai", "xai"];
 
 type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
@@ -29,40 +31,62 @@ async function postJson(f: FetchLike, url: string, headers: Record<string, strin
   return res.json();
 }
 
-/** Formato "OpenAI-compatível" (Groq, OpenRouter, xAI/Grok). */
-function openAiCompatible(id: string, url: string, key: (e: Env) => string | undefined, model: (e: Env) => string | undefined): Provider {
-  return {
-    id,
-    enabled: (e) => Boolean(key(e) && model(e)),
-    run: async (req, env, f) => {
-      const data = (await postJson(f, url, { authorization: `Bearer ${key(env)}` }, {
-        model: model(env),
-        messages: [{ role: "system", content: req.system }, { role: "user", content: req.user }],
-        max_tokens: req.maxTokens,
-        temperature: 0.7,
-      })) as { choices?: { message?: { content?: unknown } }[] };
-      const t = data.choices?.[0]?.message?.content;
-      return typeof t === "string" ? t : "";
-    },
-  };
+const OPENAI_URLS = {
+  groq: "https://api.groq.com/openai/v1/chat/completions",
+  openrouter: "https://openrouter.ai/api/v1/chat/completions",
+  xai: "https://api.x.ai/v1/chat/completions",
+} as const;
+
+/** Endpoint de chat de um provedor "compatível com OpenAI" informado pela pessoa (já validado como https público). */
+export function chatCompletionsUrl(baseUrl: string): string {
+  const u = baseUrl.replace(/\/+$/, "");
+  return u.endsWith("/chat/completions") ? u : `${u}/chat/completions`;
+}
+
+/** Formato "OpenAI-compatível" (Groq, OpenRouter, xAI/Grok e qualquer outro que siga o padrão). */
+async function runOpenAi(url: string, key: string, model: string, req: AiRequest, f: FetchLike): Promise<string> {
+  const data = (await postJson(f, url, { authorization: `Bearer ${key}` }, {
+    model,
+    messages: [{ role: "system", content: req.system }, { role: "user", content: req.user }],
+    max_tokens: req.maxTokens,
+    temperature: 0.7,
+  })) as { choices?: { message?: { content?: unknown } }[] };
+  const t = data.choices?.[0]?.message?.content;
+  return typeof t === "string" ? t : "";
+}
+
+async function runGemini(key: string, modelName: string, req: AiRequest, f: FetchLike): Promise<string> {
+  const model = encodeURIComponent(modelName);
+  const data = (await postJson(f, `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { "x-goog-api-key": key }, {
+    systemInstruction: { parts: [{ text: req.system }] },
+    contents: [{ role: "user", parts: [{ text: req.user }] }],
+    generationConfig: { maxOutputTokens: req.maxTokens, temperature: 0.7 },
+  })) as { candidates?: { content?: { parts?: { text?: unknown }[] } }[] };
+  return (data.candidates?.[0]?.content?.parts ?? []).map((p) => (typeof p.text === "string" ? p.text : "")).join("");
+}
+
+function runOrg(p: OrgAiProvider, req: AiRequest, f: FetchLike): Promise<string> {
+  if (p.kind === "gemini") return runGemini(p.apiKey, p.model, req, f);
+  const url = p.kind === "openai_compatible" ? chatCompletionsUrl(p.baseUrl ?? "") : OPENAI_URLS[p.kind];
+  return runOpenAi(url, p.apiKey, p.model, req, f);
 }
 
 const PROVIDERS: Provider[] = [
   {
     id: "gemini",
     enabled: (e) => Boolean(e.GEMINI_API_KEY),
-    run: async (req, env, f) => {
-      const model = encodeURIComponent(env.GEMINI_MODEL || "gemini-2.5-flash");
-      const data = (await postJson(f, `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { "x-goog-api-key": env.GEMINI_API_KEY! }, {
-        systemInstruction: { parts: [{ text: req.system }] },
-        contents: [{ role: "user", parts: [{ text: req.user }] }],
-        generationConfig: { maxOutputTokens: req.maxTokens, temperature: 0.7 },
-      })) as { candidates?: { content?: { parts?: { text?: unknown }[] } }[] };
-      return (data.candidates?.[0]?.content?.parts ?? []).map((p) => (typeof p.text === "string" ? p.text : "")).join("");
-    },
+    run: (req, env, f) => runGemini(env.GEMINI_API_KEY!, env.GEMINI_MODEL || "gemini-2.5-flash", req, f),
   },
-  openAiCompatible("groq", "https://api.groq.com/openai/v1/chat/completions", (e) => e.GROQ_API_KEY, (e) => e.GROQ_MODEL || "llama-3.3-70b-versatile"),
-  openAiCompatible("openrouter", "https://openrouter.ai/api/v1/chat/completions", (e) => e.OPENROUTER_API_KEY, (e) => e.OPENROUTER_MODEL || "openrouter/free"),
+  {
+    id: "groq",
+    enabled: (e) => Boolean(e.GROQ_API_KEY),
+    run: (req, env, f) => runOpenAi(OPENAI_URLS.groq, env.GROQ_API_KEY!, env.GROQ_MODEL || "llama-3.3-70b-versatile", req, f),
+  },
+  {
+    id: "openrouter",
+    enabled: (e) => Boolean(e.OPENROUTER_API_KEY),
+    run: (req, env, f) => runOpenAi(OPENAI_URLS.openrouter, env.OPENROUTER_API_KEY!, env.OPENROUTER_MODEL || "openrouter/free", req, f),
+  },
   {
     id: "workers-ai",
     enabled: (e) => Boolean(e.AI),
@@ -74,7 +98,11 @@ const PROVIDERS: Provider[] = [
       return typeof out?.response === "string" ? out.response : "";
     },
   },
-  openAiCompatible("xai", "https://api.x.ai/v1/chat/completions", (e) => e.XAI_API_KEY, (e) => e.XAI_MODEL),
+  {
+    id: "xai",
+    enabled: (e) => Boolean(e.XAI_API_KEY && e.XAI_MODEL),
+    run: (req, env, f) => runOpenAi(OPENAI_URLS.xai, env.XAI_API_KEY!, env.XAI_MODEL!, req, f),
+  },
 ];
 
 export function createAiClient(f: FetchLike = (u, i) => fetch(u, i)): AiClient {
@@ -84,18 +112,31 @@ export function createAiClient(f: FetchLike = (u, i) => fetch(u, i)): AiClient {
     return ids.map((id) => PROVIDERS.find((p) => p.id === id)).filter((p): p is Provider => !!p && p.enabled(env));
   };
   return {
-    available: (env) => chain(env).map((p) => p.id),
-    generate: async (req, env): Promise<AiResult> => {
-      for (const p of chain(env)) {
+    available: (env, extra = []) => [...extra.map((p) => p.label), ...chain(env).map((p) => p.id)],
+    generate: async (req, env, extra = [], opts): Promise<AiResult> => {
+      const failures: { id: string; error: string }[] = [];
+      const started = Date.now();
+      type Step = { id: string; orgId?: string; run: () => Promise<string> };
+      const steps: Step[] = [
+        ...extra.map((p): Step => ({ id: p.label, orgId: p.id, run: () => runOrg(p, req, f) })),
+        ...(opts?.only ? [] : chain(env).map((p): Step => ({ id: p.id, run: () => p.run(req, env, f) }))),
+      ];
+      for (const st of steps) {
+        if (Date.now() - started > AI_CHAIN_BUDGET_MS) break;
         try {
-          const text = (await p.run(req, env, f)).trim();
-          if (text) return { text, provider: p.id };
+          const text = (await st.run()).trim();
+          if (text) return failures.length ? { text, provider: st.id, failures } : { text, provider: st.id };
+          if (st.orgId) failures.push({ id: st.orgId, error: "empty" });
         } catch (e) {
-          // Só metadados no log: nunca o prompt nem a resposta.
-          console.error("ai_provider_failed", p.id, e instanceof Error ? e.message.slice(0, 60) : "unknown");
+          const code = e instanceof ProviderError ? e.message : e instanceof Error && e.name === "TimeoutError" ? "timeout" : "error";
+          if (st.orgId) failures.push({ id: st.orgId, error: code });
+          // Só metadados no log: nunca o prompt, a resposta nem a chave.
+          console.error("ai_provider_failed", st.orgId ? "org" : st.id, code);
         }
       }
-      throw new Error("ai_unavailable");
+      const err = new Error("ai_unavailable") as Error & { failures?: { id: string; error: string }[] };
+      err.failures = failures;
+      throw err;
     },
   };
 }

@@ -70,3 +70,8 @@ Preços/limites editáveis e nulos por padrão. Plano vencido volta ao `free` se
 
 ## ADR-023 — Remoção do backup no Google Drive
 A pedido do dono do projeto, o workflow `backup.yml`, o script `drive-backup.mjs` e seus testes foram removidos. Proteção atual: D1 Time Travel e exportação manual (docs/BACKUP-RESTORE.md). Consequência assumida: não há cópia externa automática dos dados.
+
+## ADR-024 — Provedores de IA por organização, ilimitados, com fallback
+**Decisão:** o proprietário cadastra provedores de IA no painel (tabela `ai_providers`); a ordem da lista é o fallback; chaves cifradas com AES-GCM usando o Secret `AI_KEY_SECRET`. Limite de 20 por organização e orçamento de 55 s por chamada, para a cadeia não virar espera infinita.
+**Alternativas descartadas:** chaves só como Secrets do Worker (exige redeploy e acesso ao painel da Cloudflare a cada troca); chaves em texto no D1 (vazamento do banco = vazamento das chaves).
+**Consequência:** depende de um segredo de servidor adicional; perder/trocar o segredo invalida as chaves salvas.

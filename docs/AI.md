@@ -40,3 +40,12 @@ npx wrangler secret put GEMINI_API_KEY     # idem GROQ_API_KEY, OPENROUTER_API_K
 # vars no wrangler.jsonc: GEMINI_MODEL, GROQ_MODEL, OPENROUTER_MODEL, XAI_MODEL, WORKERS_AI_MODEL, AI_PROVIDER_ORDER
 ```
 Depois, o proprietário liga a IA na aba **IA**. Sem nenhuma chave e sem o binding, a aba avisa que não há provedor.
+
+## Provedores cadastrados pelo proprietário (migração 0005)
+Além dos provedores do servidor (variáveis acima), o proprietário cadastra **quantos quiser** (até 20) em **IA → Provedores de IA**: Gemini, Groq, OpenRouter, Grok/xAI (pago) ou qualquer API **compatível com OpenAI** (Mistral, DeepSeek, Together, Cerebras…, informando endereço https e modelo).
+- **Fallback:** a IA tenta os provedores da organização **na ordem da lista** (setas ↑↓) e, se todos falharem, os do servidor. Erro, timeout (15 s), HTTP ≠ 2xx ou resposta vazia → próximo. A cadeia toda para após ~55 s.
+- **Chaves:** cifradas com AES-256-GCM antes de ir ao D1; a chave de cifra é o Secret `AI_KEY_SECRET` (>= 32 caracteres, `openssl rand -base64 32`). O texto cifrado é amarrado à organização e ao registro (AAD). A API **nunca** devolve a chave (só os 4 últimos caracteres). Sem `AI_KEY_SECRET`, o painel recusa guardar chaves (409). Se o segredo for trocado, as chaves antigas ficam ilegíveis e precisam ser cadastradas de novo.
+- **Endereço (anti-SSRF):** só `https`, host com nome público; recusa IP, `localhost`, `.internal/.local/.lan`, porta, usuário/senha e query.
+- **Teste:** botão "Testar" chama só aquele provedor (não gasta a cota diária; 6/min). O painel mostra o último status (ok / chave recusada / limite atingido / fora do ar…); nunca o texto de erro do provedor.
+- **Permissões:** só quem tem `org.manage` (proprietário). Adicionar, alterar e remover vão para a auditoria (sem a chave).
+- **Honestidade:** testado só com `fetch` falso (12 testes novos); nenhum provedor real foi chamado.

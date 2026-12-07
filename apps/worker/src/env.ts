@@ -24,6 +24,8 @@ export interface Env {
   PUBLIC_BASE_URL?: string;
   /** E-mails (verificados) dos administradores da plataforma, separados por vírgula. Vazio = ninguém. */
   PLATFORM_ADMIN_EMAILS?: string;
+  /** Segredo (>= 32 caracteres) que cifra as chaves de IA cadastradas no painel. Sem ele, o painel não aceita chaves. */
+  AI_KEY_SECRET?: string;
   /** IA assistiva — todas opcionais; um provedor só entra na cadeia se a chave existir. Chaves via `wrangler secret put`. */
   AI_PROVIDER_ORDER?: string; // ex.: "gemini,groq,openrouter,workers-ai,xai" (padrão)
   GEMINI_API_KEY?: string;
@@ -48,13 +50,27 @@ export interface AiRequest {
 export interface AiResult {
   text: string;
   provider: string;
+  /** Provedores da organização que falharam antes deste responder (só id e código curto). */
+  failures?: { id: string; error: string }[];
+}
+
+/** Provedor cadastrado pela organização (chave já decifrada, só em memória durante a chamada). */
+export type OrgAiKind = "gemini" | "groq" | "openrouter" | "xai" | "openai_compatible";
+export interface OrgAiProvider {
+  id: string;
+  kind: OrgAiKind;
+  label: string;
+  model: string;
+  baseUrl: string | null;
+  apiKey: string;
 }
 
 /** Cadeia de provedores de IA com fallback. Lança `Error("ai_unavailable")` se todos falharem. */
 export interface AiClient {
   /** Provedores configurados (ordem da cadeia). Nunca expõe chaves. */
-  available: (env: Env) => string[];
-  generate: (req: AiRequest, env: Env) => Promise<AiResult>;
+  available: (env: Env, extra?: OrgAiProvider[]) => string[];
+  /** Tenta primeiro os provedores da organização (`extra`, em ordem), depois os do servidor; `only` testa só os de `extra`. */
+  generate: (req: AiRequest, env: Env, extra?: OrgAiProvider[], opts?: { only?: boolean }) => Promise<AiResult>;
 }
 
 export interface EmailMessage {

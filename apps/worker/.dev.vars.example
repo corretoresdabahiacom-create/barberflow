@@ -1,3 +1,5 @@
 # Copie para apps/worker/.dev.vars (ignorado pelo git). Em produção use `wrangler secret put`.
 # Chave de teste oficial da Cloudflare que sempre aprova (só para desenvolvimento):
 TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
+# Segredo (>= 32 caracteres) que cifra as chaves de IA cadastradas no painel. Gere com: openssl rand -base64 32
+AI_KEY_SECRET=troque-por-um-texto-aleatorio-de-32-ou-mais-caracteres

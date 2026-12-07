@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { formatBRL } from "@naregua/shared";
 import { Button, Card, Field, Input, Notice, Select, Spinner, Textarea, useAsync } from "../../components/ui";
 import { api, errMsg } from "../../lib/api";
+import { AiProviders } from "./AiProviders";
 import { orgPath, useAdmin } from "./ctx";
 
 interface AiStatus { enabled: boolean; providers: string[]; orgDailyQuota: number; planDailyQuota: number; effectiveDailyQuota: number; usedToday: number; notice: string }
@@ -29,7 +30,7 @@ export function Intelligence() {
     <div className="space-y-4">
       {error && <Notice kind="error">{error}</Notice>}
       <Notice kind="warn">{st.notice}</Notice>
-      {st.providers.length === 0 && <Notice kind="warn">Nenhum provedor de IA configurado no servidor (veja docs/AI.md). Os recursos abaixo ficam indisponíveis até configurar pelo menos uma chave gratuita.</Notice>}
+      {st.providers.length === 0 && <Notice kind="warn">Nenhum provedor de IA configurado. {isOwner ? "Adicione um em “Provedores de IA” abaixo (há opções gratuitas)." : "Peça ao proprietário para adicionar um provedor."}</Notice>}
       <Card className="space-y-2">
         <h2 className="text-lg font-semibold">IA nesta barbearia</h2>
         <p className="text-sm text-mute">Hoje: {st.usedToday} de {st.effectiveDailyQuota} usos (menor valor entre sua cota e a do plano). Provedores ativos: {st.providers.join(", ") || "nenhum"}.</p>
@@ -40,6 +41,8 @@ export function Intelligence() {
           </div>)}
         {!isOwner && !st.enabled && <p className="text-sm text-mute">Peça ao proprietário para ligar a IA.</p>}
       </Card>
+
+      {isOwner && <AiProviders onChange={load} />}
 
       {st.enabled && can("marketing.manage") && (
         <Card className="space-y-2">

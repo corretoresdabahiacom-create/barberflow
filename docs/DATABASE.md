@@ -25,3 +25,6 @@ Arquivos numerados em `apps/worker/migrations/`. Local: `pnpm --filter @naregua/
 
 ## Fase 4 (migração 0004)
 `ai_settings`, `ai_usage` (só metadados), `plans` (editáveis; 3 linhas iniciais provisórias), `org_subscriptions`, `networks`, `network_members` (aceite: quem/quando; uma rede por organização), `network_invites` (hash, expiração, uso único). `plans` e `networks` não são de tenant; as demais seguem a varredura estática (`organization_id` ou `tenant-ok` justificado nas consultas de rede).
+
+## IA por organização (migração 0005)
+`ai_providers`: provedores cadastrados pelo proprietário (`kind`, `label`, `model`, `base_url` só para "compatível com OpenAI", `api_key_enc` cifrada, `key_hint` com 4 caracteres, `position` = ordem do fallback, `enabled`, `last_status`). Isolada por `organization_id`; listada na varredura estática de tenant.

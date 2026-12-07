@@ -1,3 +1,4 @@
+import { createAiClient } from "../src/lib/ai";
 import { env } from "cloudflare:workers";
 import { createApp } from "../src/app";
 import { verifyIdTokenWith } from "../src/auth/firebase";
@@ -85,12 +86,15 @@ export const fakeAi = {
   reply: '{"subject":"Volte para a régua, {{nome}}","body":"Olá {{nome}}, sentimos sua falta!"}',
   fail: false,
   hold: null as Promise<void> | null,
+  /** Se definido, usa o cliente de IA REAL (cadeia com fallback) com este `fetch` falso. */
+  realFetch: null as ((url: string, init: RequestInit) => Promise<Response>) | null,
 };
 
 export const testDeps: AppDeps = {
   ai: {
-    available: () => fakeAi.providers,
-    generate: async (req) => {
+    available: (env, extra) => (fakeAi.realFetch ? createAiClient(fakeAi.realFetch).available(env, extra) : fakeAi.providers),
+    generate: async (req, env, extra, opts) => {
+      if (fakeAi.realFetch) return createAiClient(fakeAi.realFetch).generate(req, env, extra, opts);
       fakeAi.calls.push({ system: req.system, user: req.user });
       if (fakeAi.hold) await fakeAi.hold;
       if (fakeAi.fail) throw new Error("ai_unavailable");
@@ -137,6 +141,7 @@ export function reset(): void {
   fakeAi.reply = '{"subject":"Volte para a régua, {{nome}}","body":"Olá {{nome}}, sentimos sua falta!"}';
   fakeAi.fail = false;
   fakeAi.hold = null;
+  fakeAi.realFetch = null;
   clock.ms = Date.UTC(2026, 10, 6, 15, 0, 0);
 }
 

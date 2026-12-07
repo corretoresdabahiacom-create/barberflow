@@ -7,8 +7,28 @@ import { campaignPrompt, cleanOutput, insightsPrompt, parseCampaign, serviceDesc
 import { effectivePlan } from "../domain/plans";
 import { HttpError, parseBody, parseQuery, rateLimit } from "../lib/http";
 import { isoNow, newId, toIso } from "../lib/util";
+import { aiProviderRoutes, loadOrgProviders, recordProviderResults } from "./ai-providers";
+import type { AiRequest, AiResult } from "../env";
+import { secretUsable } from "../lib/secretbox";
 
 export const aiRoutes = new Hono<AppEnv>();
+aiRoutes.route("/", aiProviderRoutes);
+
+/** Gera texto: provedores da organização primeiro (na ordem do fallback), depois os do servidor. */
+async function generate(c: import("hono").Context<AppEnv>, req: AiRequest): Promise<AiResult> {
+  const org = c.get("org");
+  const extra = await loadOrgProviders(c, org.id);
+  const now = isoNow(c.get("deps").now());
+  try {
+    const res = await c.get("deps").ai.generate(req, c.env, extra);
+    const okId = extra.find((p) => p.label === res.provider)?.id ?? null;
+    await recordProviderResults(c, org.id, okId, res.failures ?? [], now);
+    return res;
+  } catch (e) {
+    await recordProviderResults(c, org.id, null, (e as { failures?: { id: string; error: string }[] }).failures ?? [], now);
+    throw e;
+  }
+}
 
 type Feature = "campaign_copy" | "service_description" | "insights";
 
@@ -32,7 +52,8 @@ aiRoutes.get("/ai", async (c) => {
   const limit = Math.min(s.daily_quota, plan.aiDailyQuota);
   return c.json({
     enabled: s.enabled === 1,
-    providers: deps.ai.available(c.env), // nomes apenas; nunca chaves
+    providers: deps.ai.available(c.env, await loadOrgProviders(c, org.id)), // nomes apenas; nunca chaves
+    canStoreKeys: secretUsable(c.env.AI_KEY_SECRET),
     orgDailyQuota: s.daily_quota,
     planDailyQuota: plan.aiDailyQuota,
     effectiveDailyQuota: limit,
@@ -72,7 +93,7 @@ async function withAi<T>(c: import("hono").Context<AppEnv>, feature: Feature, ru
   rateLimit(`ai:${user.id}`, 10, 60_000, nowMs);
   const s = await loadSettings(c.env.DB, org.id);
   if (s.enabled !== 1) throw new HttpError(403, "ai_disabled", "A IA está desativada nesta organização. O proprietário pode ativá-la em Ajustes de IA.");
-  if (deps.ai.available(c.env).length === 0) throw new HttpError(409, "ai_not_configured", "Nenhum provedor de IA configurado no servidor.");
+  if (deps.ai.available(c.env, await loadOrgProviders(c, org.id)).length === 0) throw new HttpError(409, "ai_not_configured", "Nenhum provedor de IA configurado. O proprietário pode adicionar um em IA → Provedores.");
   const plan = await effectivePlan(c.env.DB, org.id, now);
   const limit = Math.min(s.daily_quota, plan.aiDailyQuota);
 
@@ -106,7 +127,7 @@ aiRoutes.post("/ai/campaign-copy", async (c) => {
   const orgRow = await c.env.DB.prepare("SELECT name FROM organizations WHERE id = ?").bind(org.id).first<{ name: string }>(); // tenant-ok: organizations é a própria organização do contexto
   const p = campaignPrompt(b.goal, b.tone, b.offer, orgRow?.name ?? "a barbearia");
   const suggestion = await withAi(c, "campaign_copy", async () => {
-    const res = await c.get("deps").ai.generate(p, c.env);
+    const res = await generate(c, p);
     const parsed = parseCampaign(res.text);
     if (!parsed) throw new Error("bad_output");
     return { value: parsed, provider: res.provider };
@@ -121,7 +142,7 @@ aiRoutes.post("/ai/service-description", async (c) => {
   const b = await parseBody(c, z.object({ serviceName: z.string().trim().min(2).max(80), details: z.string().trim().max(300).optional() }).strict());
   const p = serviceDescPrompt(b.serviceName, b.details);
   const description = await withAi(c, "service_description", async () => {
-    const res = await c.get("deps").ai.generate(p, c.env);
+    const res = await generate(c, p);
     const text = cleanOutput(res.text, 400);
     if (text.length < 2) throw new Error("bad_output");
     return { value: text, provider: res.provider };
@@ -171,7 +192,7 @@ aiRoutes.post("/ai/insights", async (c) => {
   const m = await metrics(c.env.DB, org.id, c.get("deps").now().getTime(), b.days);
   const p = insightsPrompt(JSON.stringify(m));
   const summary = await withAi(c, "insights", async () => {
-    const res = await c.get("deps").ai.generate(p, c.env);
+    const res = await generate(c, p);
     const text = cleanOutput(res.text, 2500);
     if (text.length < 2) throw new Error("bad_output");
     return { value: text, provider: res.provider };

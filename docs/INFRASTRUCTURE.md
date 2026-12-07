@@ -71,3 +71,6 @@ O job `deploy` de `.github/workflows/ci.yml` roda em push na `main` depois dos t
 - Variables (ou Secrets, o workflow aceita os dois): `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_APP_ID`, `VITE_FIREBASE_PROJECT_ID`, `VITE_TURNSTILE_SITE_KEY`.
 - Sem o token, o job é ignorado. Para não publicar duas vezes, desative o build automático do Workers Builds.
 - Sem migrações aplicadas o login entra no Firebase mas `/api/me` falha: a tela de login mostra o erro e oferece "Tentar de novo".
+
+## 2e. Segredo das chaves de IA
+Para o painel guardar chaves de IA, crie o Secret `AI_KEY_SECRET` (32+ caracteres aleatórios, ex.: `openssl rand -base64 32`) em Workers → barberflow → Settings → Variables and Secrets. Não coloque em `vars` do wrangler.jsonc. Guarde uma cópia no seu gerenciador de senhas: se for perdido, as chaves salvas precisam ser recadastradas.

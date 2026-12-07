@@ -58,3 +58,6 @@ Limitações assumidas (não resolvidas):
 - Rate limit em memória por isolate é best-effort; a barreira forte é Turnstile + limites no banco. Para limite global, usar a regra de rate limiting da Cloudflare (plano gratuito permite 1 regra).
 - `COOP` não é definido de propósito: `signInWithPopup` do Firebase precisa de `window.opener`.
 - Nada disso foi testado contra Firebase/Cloudflare reais além do deploy.
+
+### IA: chaves de terceiros (2026-12-07)
+Chaves de API de IA cadastradas no painel são cifradas (AES-GCM, `AI_KEY_SECRET`, AAD = organização + id) e nunca retornam pela API nem entram em log/auditoria. Endereços de provedores "compatíveis" passam por validação anti-SSRF. Risco residual: quem controla o Secret `AI_KEY_SECRET` e o banco consegue decifrar; troque o segredo se houver suspeita (as chaves precisam ser recadastradas).
