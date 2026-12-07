@@ -92,16 +92,16 @@ export function Home() {
 
       <section className="sky relative overflow-hidden rounded-[2rem] p-6 text-center">
         <div className="relative z-10">
-          <p className="text-sm font-medium tracking-wide text-cream/80">{orgName}{units.length > 1 ? ` · ${unit.name}` : ""}</p>
-          <p className="mt-0.5 text-xs text-cream/60">{greeting(tz)}, {firstName}</p>
+          <p className="text-sm font-medium tracking-wide text-cream/90">{orgName}{units.length > 1 ? ` · ${unit.name}` : ""}</p>
+          <p className="mt-0.5 text-xs text-cream/75">{greeting(tz)}, {firstName}</p>
           {appts === null ? <div className="py-10"><Spinner /></div> : (
             <>
               <p className="mt-2 text-[6.5rem] font-extralight leading-none tracking-tighter text-cream">{todays.length}</p>
               <p className="text-lg text-cream/90">{todays.length === 1 ? "agendamento hoje" : "agendamentos hoje"}</p>
-              <p className="mt-1 text-sm text-cream/70">
+              <p className="mt-1 text-sm text-cream/85">
                 {next ? <>Próximo às <b className="font-semibold text-cream">{fmtTime(next.starts_at, tz)}</b> · {next.customer_name} · {next.professional_name}</> : todays.length ? "Todos os atendimentos de hoje já passaram" : "Nenhum horário marcado ainda"}
               </p>
-              <div className="mt-3 flex items-center justify-center gap-4 text-sm text-cream/80">
+              <div className="mt-3 flex items-center justify-center gap-4 text-sm text-cream/90">
                 <span>Previsto <b className="font-semibold text-cream">{formatBRL(expected)}</b></span>
                 <span className="h-3 w-px bg-cream/30" />
                 <span>Concluídos <b className="font-semibold text-cream">{todays.filter((a) => a.status === "completed").length}</b></span>

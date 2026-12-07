@@ -10,7 +10,7 @@ export function Button({ variant = "primary", className = "", ...p }: ButtonHTML
   return <button {...p} className={`min-h-11 rounded-2xl px-4 py-2 text-sm transition active:scale-[.98] disabled:opacity-50 disabled:cursor-not-allowed ${v} ${className}`} />;
 }
 
-const field = "w-full min-h-11 rounded-2xl border border-white/10 bg-white/[0.07] px-3.5 py-2 text-cream placeholder:text-mute/70 backdrop-blur focus:border-amber/60 focus:outline-none";
+const field = "w-full min-h-11 rounded-2xl border border-white/20 bg-black/25 px-3.5 py-2 text-cream placeholder:text-mute/60 backdrop-blur focus:border-amber/60 focus:outline-none";
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <label className="block space-y-1">

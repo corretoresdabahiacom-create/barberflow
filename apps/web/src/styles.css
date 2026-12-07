@@ -6,7 +6,7 @@
   --color-panel: #26211d;
   --color-line: #3a332d;
   --color-cream: #f6efe4;
-  --color-mute: #a89d90;
+  --color-mute: #c9bfb1;
   --color-amber: #f2b134;
   --color-amber-dark: #c98f1c;
   --color-ok: #6fcf97;
@@ -25,10 +25,10 @@ body {
   background-attachment: fixed;
 }
 /* Estilo "clima": vidro fosco sobre fundo em degradê */
-.glass { border-radius: 1.75rem; border: 1px solid rgba(255,255,255,0.10); background: rgba(255,255,255,0.065); backdrop-filter: blur(22px) saturate(140%); -webkit-backdrop-filter: blur(22px) saturate(140%); box-shadow: 0 10px 30px -14px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.06); }
+.glass { border-radius: 1.75rem; border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.10); backdrop-filter: blur(22px) saturate(140%); -webkit-backdrop-filter: blur(22px) saturate(140%); box-shadow: 0 10px 30px -14px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.06); }
 .pill { border-radius: 9999px; border: 1px solid rgba(255,255,255,0.10); background: rgba(255,255,255,0.07); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); color: var(--color-cream); transition: background .2s; }
 .pill:hover { background: rgba(255,255,255,0.12); }
-.pill-on { background: linear-gradient(180deg, #ffd166, #e8a23a); color: #14110f; font-weight: 600; border-color: transparent; box-shadow: 0 6px 18px -8px rgba(242,177,52,0.7); }
+.pill-on, .pill-on:hover { background: linear-gradient(180deg, #ffd166, #e8a23a); color: #14110f; font-weight: 600; border-color: transparent; box-shadow: 0 6px 18px -8px rgba(242,177,52,0.7); }
 .sky { border: 1px solid rgba(255,255,255,0.12); background:
     radial-gradient(22rem 14rem at 80% 0%, rgba(255,209,102,0.55), transparent 65%),
     radial-gradient(20rem 16rem at 5% 100%, rgba(214,95,60,0.45), transparent 65%),
@@ -39,3 +39,13 @@ button, a, input, select, textarea { touch-action: manipulation; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
 @media (prefers-reduced-transparency: reduce) { .glass, .pill { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--color-panel); } }
+
+/* Listas nativas legíveis no tema escuro */
+:root { color-scheme: dark; }
+select option { background: #2b241e; color: #f6efe4; }
+/* Barra de rolagem fina e discreta (o menu rolava com barra branca) */
+nav, .overflow-x-auto { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.28) transparent; }
+nav::-webkit-scrollbar, .overflow-x-auto::-webkit-scrollbar { height: 6px; }
+nav::-webkit-scrollbar-thumb, .overflow-x-auto::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.28); border-radius: 9999px; }
+nav::-webkit-scrollbar-track, .overflow-x-auto::-webkit-scrollbar-track { background: transparent; }
+input[type="checkbox"] { accent-color: #f2b134; width: 1.15rem; height: 1.15rem; }
