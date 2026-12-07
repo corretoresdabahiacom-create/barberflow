@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { api } from "../lib/api";
 import { APP_NAME } from "../config/app";
 import { PLANS, type PlanDef } from "../config/plans";
+import { LogoMark } from "../components/LogoMark";
 import { Button, Card, Logo } from "../components/ui";
 import { formatBRL } from "@naregua/shared";
 import { useAuth } from "../lib/auth";
@@ -26,6 +27,7 @@ export function Landing() {
         {me ? <Link to={me.memberships.length ? "/app" : "/c"}><Button>Abrir</Button></Link> : <Link to="/entrar"><Button variant="ghost">Entrar</Button></Link>}
       </nav></header>
       <section className="space-y-4 pt-6">
+        <div className="flex justify-center py-2"><div className="rounded-[2rem] bg-gradient-to-b from-panel to-ink p-6 shadow-[0_0_60px_-10px_rgba(242,177,52,0.35)] ring-1 ring-line"><LogoMark size={132} /></div></div>
         <h1 className="text-4xl font-extrabold leading-tight sm:text-5xl">Cabelo na <span className="text-amber">régua</span>.<br />Agenda também.</h1>
         <p className="max-w-xl text-lg text-mute">{APP_NAME} é a agenda online da sua barbearia: o cliente escolhe o barbeiro e o horário pelo celular, sem baixar nada, e você acaba com a dupla reserva.</p>
         <div className="flex flex-wrap gap-3"><Link to="/entrar?novo=1"><Button>Criar minha barbearia</Button></Link><Link to="/descobrir"><Button variant="ghost">Encontrar uma barbearia</Button></Link></div>

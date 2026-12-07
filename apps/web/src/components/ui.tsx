@@ -1,3 +1,4 @@
+import { LogoMark } from "./LogoMark";
 import { useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 
 export function Button({ variant = "primary", className = "", ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "ghost" | "danger" }) {
@@ -45,8 +46,11 @@ export function Badge({ status }: { status: string }) {
 
 export function Logo({ size = "md" }: { size?: "md" | "lg" }) {
   return (
-    <span className={`font-extrabold tracking-tight ${size === "lg" ? "text-4xl" : "text-xl"}`}>
-      Na<span className="text-amber">Régua</span>
+    <span className="inline-flex items-center gap-2">
+      <LogoMark size={size === "lg" ? 64 : 32} />
+      <span className={`font-extrabold tracking-tight ${size === "lg" ? "text-4xl" : "text-xl"}`}>
+        Na<span className="bg-gradient-to-br from-[#ffd166] to-[#d99a1e] bg-clip-text text-transparent">Régua</span>
+      </span>
     </span>
   );
 }

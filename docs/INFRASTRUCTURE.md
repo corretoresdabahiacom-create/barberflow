@@ -62,3 +62,12 @@ O Worker serve `/api/*` e, para o resto, os arquivos de `apps/web/dist` (com `_h
 CI (`ci.yml`) roda sem segredos. Backup (`backup.yml`): ver BACKUP-RESTORE.md.
 
 IA (opcional, Fase 4): veja docs/AI.md. `npx wrangler secret put GEMINI_API_KEY` (e/ou `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `XAI_API_KEY`+`XAI_MODEL`); o binding `AI` do Workers AI já está em `wrangler.jsonc` (exige conta Cloudflare; cota grátis 10.000 Neurons/dia). Administração da plataforma: defina `PLATFORM_ADMIN_EMAILS` (seu e-mail verificado) em `vars` e abra `/plataforma`. **Nada disso foi exercitado contra serviços reais.**
+
+
+## 2d. Deploy automático pelo GitHub Actions
+
+O job `deploy` de `.github/workflows/ci.yml` roda em push na `main` depois dos testes: `pnpm build` → `pnpm cf:migrate` → `pnpm cf:deploy`.
+- Secrets: `CLOUDFLARE_API_TOKEN` (modelo *Edit Cloudflare Workers* + *Account → D1 → Edit*) e `CLOUDFLARE_ACCOUNT_ID`.
+- Variables: `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_APP_ID`, `VITE_FIREBASE_PROJECT_ID`, `VITE_TURNSTILE_SITE_KEY`.
+- Sem o token, o job é ignorado. Para não publicar duas vezes, desative o build automático do Workers Builds.
+- Sem migrações aplicadas o login entra no Firebase mas `/api/me` falha: a tela de login mostra o erro e oferece "Tentar de novo".

@@ -42,3 +42,19 @@
 - Chat por polling (sem WebSocket) consome leituras do D1; push é melhor esforço, sem retry. Mensagens de chat **não são criptografadas de ponta a ponta** (a barbearia e o operador do sistema podem lê-las) — dizer isso ao usuário.
 - Sem MFA nesta fase (Firebase suporta; não configurado).
 - D1 remoto não foi testado: atomicidade de `batch()` foi comprovada somente no emulador local.
+
+## Revisão de 2026-12-07 (pós-primeiro deploy)
+
+Revisão manual do código; **não** substitui pentest. Sem RLS (D1/SQLite): o isolamento entre barbearias é feito na aplicação (ver seção de multi-tenant) e é coberto por testes (matriz de isolamento + varredura estática de SQL).
+
+Conferido nesta rodada:
+- Token do Firebase: RS256, `iss`/`aud` = projectId, `exp`/`iat`/`auth_time`, `kid` via JWKS; revogação por `sessions_valid_after`.
+- `requireOrg` resolve a organização pelos vínculos do usuário (ID da URL não autoriza); recurso de outra org responde 404.
+- API: `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Cache-Control: no-store`, CORS por lista (`ALLOWED_ORIGINS`), corpo limitado a 64 KB, erros internos sem detalhe.
+- Estático (`_headers`): CSP restritiva. Ampliada para os domínios do reCAPTCHA do Firebase Auth (projetos novos podem exigir) — mantém `object-src 'none'`, `frame-ancestors 'none'`.
+- Criar barbearia exige e-mail verificado; administração da plataforma só por e-mail verificado em `PLATFORM_ADMIN_EMAILS` (404 para os demais).
+
+Limitações assumidas (não resolvidas):
+- Rate limit em memória por isolate é best-effort; a barreira forte é Turnstile + limites no banco. Para limite global, usar a regra de rate limiting da Cloudflare (plano gratuito permite 1 regra).
+- `COOP` não é definido de propósito: `signInWithPopup` do Firebase precisa de `window.opener`.
+- Nada disso foi testado contra Firebase/Cloudflare reais além do deploy.

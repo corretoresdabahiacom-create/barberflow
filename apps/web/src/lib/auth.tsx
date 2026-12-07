@@ -22,6 +22,7 @@ interface Ctx {
   configured: boolean;
   user: User | null;
   me: Me | null;
+  meError: string | null;
   refreshMe: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (name: string, email: string, password: string) => Promise<void>;
@@ -44,12 +45,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(!firebaseConfigured);
   const [user, setUser] = useState<User | null>(null);
   const [me, setMe] = useState<Me | null>(null);
+  const [meError, setMeError] = useState<string | null>(null);
 
   const refreshMe = useCallback(async () => {
     try {
       setMe(await api<Me>("/me", { auth: true }));
-    } catch {
+      setMeError(null);
+    } catch (e) {
       setMe(null);
+      setMeError(e instanceof Error ? e.message : "Falha ao carregar sua conta.");
     }
   }, []);
 
@@ -69,7 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return auth;
     };
     return {
-      ready, configured: firebaseConfigured, user, me, refreshMe,
+      ready, configured: firebaseConfigured, user, me, meError, refreshMe,
       signIn: async (email, password) => { await signInWithEmailAndPassword(need(), email, password); },
       signUp: async (name, email, password) => {
         const cred = await createUserWithEmailAndPassword(need(), email, password);
@@ -89,7 +93,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       signOut: async () => { if (auth) await fbSignOut(auth); },
     };
-  }, [auth, ready, user, me, refreshMe]);
+  }, [auth, ready, user, me, meError, refreshMe]);
 
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;
 }
@@ -106,6 +110,17 @@ export function authErrorMessage(e: unknown): string {
     "auth/too-many-requests": "Muitas tentativas. Aguarde um pouco e tente de novo.",
     "auth/popup-closed-by-user": "Login cancelado.",
     "auth/network-request-failed": "Sem conexão. Verifique sua internet.",
+    "auth/unauthorized-domain": "Este endereço não está autorizado no Firebase. Adicione-o em Authentication → Configurações → Domínios autorizados.",
+    "auth/operation-not-allowed": "Este método de login está desativado. Ative E-mail/senha e Google em Firebase → Authentication → Sign-in method.",
+    "auth/configuration-not-found": "O Firebase Authentication ainda não foi iniciado. Abra Authentication no console do Firebase e clique em Vamos começar.",
+    "auth/invalid-api-key": "Chave da API do Firebase inválida. Confira VITE_FIREBASE_API_KEY.",
+    "auth/api-key-not-valid.-please-pass-a-valid-api-key.": "Chave da API do Firebase inválida. Confira VITE_FIREBASE_API_KEY.",
+    "auth/popup-blocked": "O navegador bloqueou a janela do Google. Libere pop-ups para este site e tente de novo.",
+    "auth/cancelled-popup-request": "Login cancelado.",
+    "auth/user-disabled": "Esta conta foi desativada.",
+    "auth/captcha-check-failed": "A verificação de segurança falhou. Recarregue a página e tente de novo.",
+    "auth/internal-error": "Erro interno do Firebase. Recarregue a página e tente de novo.",
   };
-  return map[code] ?? (e instanceof Error ? e.message : "Não foi possível entrar.");
+  const base = map[code] ?? (e instanceof Error ? e.message : "Não foi possível entrar.");
+  return code && !map[code] ? `${base} (${code})` : base;
 }
