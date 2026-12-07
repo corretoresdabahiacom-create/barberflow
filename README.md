@@ -12,7 +12,7 @@ SaaS de agenda e gestão para barbearias: **painel administrativo** + **PWA do c
 | Login | Firebase Authentication (Spark) — o Worker só verifica o ID token |
 | Anti-robô | Cloudflare Turnstile |
 | Front | React 19 + Vite + Tailwind 4, PWA com service worker próprio |
-| Backup | GitHub Actions → arquivo criptografado → Google Drive |
+| Backup | D1 Time Travel + exportação manual (ver docs/BACKUP-RESTORE.md) |
 
 ## Estrutura
 ```
@@ -20,7 +20,7 @@ apps/worker   API (Hono) + migrations D1 + testes (Vitest em workerd)
 apps/web      SPA/PWA (React)
 packages/shared  permissões, normalização de telefone/e-mail, formatação
 docs/         arquitetura, isolamento, segurança, custos, backup, testes…
-scripts/      envio de backup ao Google Drive
+scripts/      deploy gratuito na Cloudflare
 ```
 
 ## Rodar localmente

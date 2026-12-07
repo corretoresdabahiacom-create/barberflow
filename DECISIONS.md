@@ -14,7 +14,7 @@ Senhas nunca passam pelo Worker (PBKDF2 estouraria o limite de ~10 ms de CPU do 
 ## ADR-004 — Identidade do cliente: vínculo só por e-mail verificado
 Cliente da barbearia (`customers`) ≠ conta de login (`customer_accounts`). O vínculo nasce de e-mail verificado pelo provedor ou de reserva autenticada; **nunca por telefone digitado** (evita sequestro de histórico). Reserva pública sem conta é permitida, protegida por Turnstile (falha fechada), honeypot, limites por IP e por telefone, e token de cancelamento aleatório (só o hash SHA-256 é guardado).
 
-## ADR-005 — Backup no Google Drive via GitHub Actions
+## ADR-005 — Backup no Google Drive via GitHub Actions (SUBSTITUÍDO pela ADR-023)
 Service accounts não têm cota no Drive; usa-se OAuth com refresh token e escopo `drive.file`. Dump do D1 é criptografado (AES-256/PBKDF2) antes de sair do runner. **O envio real não foi testado** (sem credenciais); apenas a lógica pura tem teste.
 
 ## ADR-006 — Sem domínio próprio por ora
@@ -67,3 +67,6 @@ Convite hash+expiração+uso único; aceite registrado; saída imediata; membro 
 
 ## ADR-022 — Planos em banco, assinatura manual, degradação suave
 Preços/limites editáveis e nulos por padrão. Plano vencido volta ao `free` sem apagar nada. Sem gateway: cobrança é decisão e integração futuras. Administração da plataforma por lista de e-mails verificados em variável de ambiente, 404 para os demais.
+
+## ADR-023 — Remoção do backup no Google Drive
+A pedido do dono do projeto, o workflow `backup.yml`, o script `drive-backup.mjs` e seus testes foram removidos. Proteção atual: D1 Time Travel e exportação manual (docs/BACKUP-RESTORE.md). Consequência assumida: não há cópia externa automática dos dados.

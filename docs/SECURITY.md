@@ -38,7 +38,7 @@
 - **Rate limit em memória por isolate**: serve como freio, não como barreira; a barreira real é Turnstile + limites no banco.
 - **CPU de 10 ms** do plano Free não foi medida (só em produção). A verificação RSA é a operação mais cara por requisição.
 - Nenhum teste de carga, pentest ou revisão externa foi feito.
-- Firebase, Turnstile e Google Drive **não foram exercitados contra os serviços reais** (sem credenciais).
+- Firebase e Turnstile **não foram exercitados contra os serviços reais** (sem credenciais).
 - Chat por polling (sem WebSocket) consome leituras do D1; push é melhor esforço, sem retry. Mensagens de chat **não são criptografadas de ponta a ponta** (a barbearia e o operador do sistema podem lê-las) — dizer isso ao usuário.
 - Sem MFA nesta fase (Firebase suporta; não configurado).
 - D1 remoto não foi testado: atomicidade de `batch()` foi comprovada somente no emulador local.

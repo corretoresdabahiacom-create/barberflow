@@ -12,12 +12,12 @@ _Atualizado em 2026-11-11. Esta é a fonte da verdade: se algo não está marcad
 - **Fase 4** (API + telas): IA assistiva (texto de campanha, descrição de serviço, resumo de números) com cadeia de provedores **Gemini → Groq → OpenRouter → Cloudflare Workers AI → Grok(xAI, pago)**, desligada por padrão, sem dados de cliente, saída sanitizada, cota atômica; redes/franquias com convite e consentimento e relatório só de agregados; planos editáveis (limites de unidades/profissionais, cota de IA, rede), assinatura manual e painel `/plataforma`. **197 testes passando** (41 novos) + 9 mutações verificadas — docs/AI.md, docs/NETWORKS-PLANS.md.
 - Isolamento entre barbearias comprovado por matriz de testes, FKs compostas e varredura estática — docs/ISOLATION.md.
 - Front React/PWA (landing, login, reserva pública, gerência de agendamento por link, portal do cliente, painel: agenda, profissionais, serviços, clientes, acessos, relatórios, avisos, ajustes com QR Code) — typecheck + build OK; páginas públicas verificadas em navegador. Novas abas Financeiro, Estoque e Automação: só typecheck + build.
-- Backup para Google Drive (script + workflow) — **só a lógica pura testada**.
+- Backup para Google Drive: **removido** (ADR-023); proteção por D1 Time Travel + exportação manual.
 - CI (GitHub Actions) escrito — ainda não rodou no GitHub.
 
 ## NÃO feito / NÃO verificado
 - **Deploy**: nenhum (preparado em 2026-12-07: `scripts/deploy.mjs` + migrações aplicadas do zero no D1 local + bundle validado com `wrangler deploy --dry-run`; falta apenas credencial gratuita de Cloudflare/Firebase). Sem URL. Sem conta Cloudflare/Firebase/Google configurada (eu não tenho as credenciais). Passo a passo em docs/INFRASTRUCTURE.md.
-- Login real, Turnstile real, upload ao Drive: nunca exercitados contra os serviços.
+- Login real, Turnstile real, nunca exercitados contra os serviços.
 - Telas autenticadas do painel/portal: sem teste em navegador (apenas compilam).
 - CPU de 10 ms por requisição, D1 remoto, carga, pentest, Lighthouse, instalação do PWA em aparelho.
 - **E-mail real**: o envio por HTTP (formato Resend) **nunca foi chamado contra um provedor**; só roda com `EMAIL_API_KEY` + `EMAIL_FROM`. Os testes usam remetente falso. Cron `*/15 * * * *` só foi acionado no `wrangler dev` local (sem provedor = não faz nada); nunca em produção, CPU/subrequests não medidos.
@@ -38,7 +38,7 @@ Fase 4: IA gratuita (Gemini e outras; Grok integrado, mas pago). Repositório ú
 2. Consulta INPI + domínio do nome NaRégua.
 3. Revisão jurídica dos textos; dados do controlador (`VITE_OPERATOR_*`).
 4. Decidir domínio antes de imprimir QR Codes (ADR-006).
-5. Credenciais OAuth do Google Drive para o backup e um teste de restauração.
+5. Um teste de restauração (Time Travel ou dump manual).
 8. Gerar chaves VAPID (`node scripts/gen-vapid.mjs`) e configurar `VAPID_PRIVATE_KEY` (segredo), `VAPID_PUBLIC_KEY`, `VAPID_SUBJECT`; definir `UNSUBSCRIBE_SECRET` (segredo, longo e aleatório) e `PUBLIC_BASE_URL`.
 9. Decidir o que a vitrine pode divulgar e se haverá avaliações (e quem modera); validar com advogado(a) a base legal de marketing/chat/vitrine.
 6. Escolher o provedor de e-mail para os lembretes (ex.: Resend, plano gratuito — conferir limites), verificar o domínio remetente e configurar `EMAIL_API_KEY`/`EMAIL_FROM`; só então ligar "Lembretes" em Automação.

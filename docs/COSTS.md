@@ -8,8 +8,7 @@ Valores conferidos na documentação oficial durante a Fase 1; **podem mudar** �
 | D1 Free | 5 milhões de leituras e 100 mil escritas/dia; 5 GB; 10 bancos | cada reserva ≈ 15–25 escritas (agendamento, itens, 6 slots, histórico, auditoria, notificações) → ordem de **~4–6 mil reservas/dia** no teto de escritas |
 | Firebase Auth (Spark) | 50 mil usuários ativos/mês; sem SMS | login por e-mail/Google apenas |
 | Turnstile | gratuito | reserva pública |
-| GitHub Actions | minutos gratuitos (repo público ilimitado) | CI e backup diário |
-| Google Drive | 15 GB da conta | backups criptografados com retenção de 30 dias |
+| GitHub Actions | minutos gratuitos (repo público ilimitado) | CI e deploy |
 
 ## Fase 2: impacto em escritas do D1
 Concluir um atendimento passa a gravar +1 comissão e (se a fidelidade estiver ligada) +1 lançamento de pontos. O cron de lembretes (a cada 15 min = 96 execuções/dia, 1 dos 5 crons gratuitos) faz 1 leitura de varredura + até 50 inserts + até 20 envios (≤ 20 subrequests) por execução; sem provedor de e-mail configurado ele sai sem consultar nada. Valores estimados, **não medidos**. E-mail transacional não é gratuito ilimitado: conferir o plano gratuito do provedor escolhido.

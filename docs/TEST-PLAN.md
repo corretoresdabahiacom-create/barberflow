@@ -1,6 +1,6 @@
 # Plano e resultados de testes
 
-## Executado e aprovado (Fases 1 a 4) — `pnpm test`: **197/197**, mais 3/3 do script de backup
+## Executado e aprovado (Fases 1 a 4) — `pnpm test`: **197/197**, mais 3/3 do script de deploy
 Ambiente: Vitest 4 dentro do **workerd** (runtime real do Workers) com **D1 local** (miniflare). Evidência **local**: não substitui testes em D1/Workers remotos.
 
 | Arquivo | Testes | Cobre |
@@ -40,7 +40,7 @@ Landing, reserva pública (35 horários, avanço automático para o próximo dia
 
 ## NÃO testado (lacunas)
 - **Fase 4:** nenhum provedor de IA real (Gemini, Groq, OpenRouter, Workers AI, Grok) foi chamado — só simulados; qualidade das respostas em português não avaliada; limites e modelos padrão a confirmar nas páginas oficiais; abas IA/Rede/Plano e `/plataforma` só compilam (sem login Firebase não abrem em navegador); cobrança automática não existe.
-- Login real (Firebase), Turnstile real, Google Drive, deploy: sem credenciais.
+- Login real (Firebase), Turnstile real: sem credenciais.
 - Telas autenticadas do painel e do portal do cliente **não foram exercitadas em navegador** (dependem de Firebase); só typecheck + build. Toda a API por trás delas está testada.
 - Instalação do PWA em Android/iOS, acessibilidade com leitor de tela, Lighthouse.
 - Carga, CPU de 10 ms, D1 remoto, pentest.

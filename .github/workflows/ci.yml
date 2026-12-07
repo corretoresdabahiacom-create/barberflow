@@ -15,7 +15,6 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
-      - run: node --test scripts/drive-backup.test.mjs
       - run: node --test scripts/deploy.test.mjs
 
   # Deploy automático (plano gratuito da Cloudflare). Só roda em push na main, depois dos testes.
