@@ -16,7 +16,7 @@ _Atualizado em 2026-11-11. Esta é a fonte da verdade: se algo não está marcad
 - CI (GitHub Actions) escrito — ainda não rodou no GitHub.
 
 ## NÃO feito / NÃO verificado
-- **Deploy**: nenhum. Sem URL. Sem conta Cloudflare/Firebase/Google configurada (eu não tenho as credenciais). Passo a passo em docs/INFRASTRUCTURE.md.
+- **Deploy**: nenhum (preparado em 2026-12-07: `scripts/deploy.mjs` + migrações aplicadas do zero no D1 local + bundle validado com `wrangler deploy --dry-run`; falta apenas credencial gratuita de Cloudflare/Firebase). Sem URL. Sem conta Cloudflare/Firebase/Google configurada (eu não tenho as credenciais). Passo a passo em docs/INFRASTRUCTURE.md.
 - Login real, Turnstile real, upload ao Drive: nunca exercitados contra os serviços.
 - Telas autenticadas do painel/portal: sem teste em navegador (apenas compilam).
 - CPU de 10 ms por requisição, D1 remoto, carga, pentest, Lighthouse, instalação do PWA em aparelho.

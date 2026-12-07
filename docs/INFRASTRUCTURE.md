@@ -25,6 +25,18 @@ Campanhas (opcional): além do e-mail acima, `npx wrangler secret put UNSUBSCRIB
 
 Turnstile: dashboard → Turnstile → novo widget (modo gerenciado) → `site key` em `TURNSTILE_SITE_KEY` (wrangler.jsonc vars) **e** `VITE_TURNSTILE_SITE_KEY` (front); `secret key` só via `wrangler secret`.
 
+## 2b. Atalho: `scripts/deploy.mjs` (custo zero)
+Depois de criar as contas gratuitas (Cloudflare Free, Firebase Spark, Turnstile):
+```bash
+export CLOUDFLARE_API_TOKEN=...   # token com Workers, D1 e Workers AI; não vai para o repositório
+export FIREBASE_PROJECT_ID=... VITE_FIREBASE_API_KEY=... VITE_FIREBASE_AUTH_DOMAIN=... VITE_FIREBASE_APP_ID=...
+export TURNSTILE_SITE_KEY=... VITE_TURNSTILE_SITE_KEY=... PLATFORM_ADMIN_EMAILS=seu@email
+node scripts/deploy.mjs --check   # valida sem rede
+node scripts/deploy.mjs           # cria/acha o D1, migra, builda e publica (vars via --var)
+npx wrangler secret put TURNSTILE_SECRET_KEY   # segredos continuam manuais
+```
+Estado: a lógica pura tem teste (`scripts/deploy.test.mjs`) e as 4 migrações foram aplicadas do zero no D1 local; **o script nunca rodou contra a Cloudflare real**. Não ative nada pago (Grok, Firebase Blaze, domínio, plano pago do Workers).
+
 ## 3. Build e deploy
 ```bash
 pnpm build                      # gera apps/web/dist

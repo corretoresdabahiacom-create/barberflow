@@ -16,3 +16,4 @@ jobs:
       - run: pnpm test
       - run: pnpm build
       - run: node --test scripts/drive-backup.test.mjs
+      - run: node --test scripts/deploy.test.mjs
