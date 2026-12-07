@@ -61,7 +61,7 @@ O Worker serve `/api/*` e, para o resto, os arquivos de `apps/web/dist` (com `_h
 ## 5. GitHub Actions
 CI (`ci.yml`) roda os testes sem segredos. Backup: ver BACKUP-RESTORE.md (Time Travel + exportação manual).
 
-IA (opcional, Fase 4): veja docs/AI.md. `npx wrangler secret put GEMINI_API_KEY` (e/ou `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `XAI_API_KEY`+`XAI_MODEL`); o binding `AI` do Workers AI já está em `wrangler.jsonc` (exige conta Cloudflare; cota grátis 10.000 Neurons/dia). Administração da plataforma: defina `PLATFORM_ADMIN_EMAILS` (seu e-mail verificado) em `vars` e abra `/plataforma`. **Nada disso foi exercitado contra serviços reais.**
+IA (opcional, Fase 4): veja docs/AI.md. `npx wrangler secret put GEMINI_API_KEY` (e/ou `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `XAI_API_KEY`+`XAI_MODEL`); o binding `AI` do Workers AI já está em `wrangler.jsonc` (exige conta Cloudflare; cota grátis 10.000 Neurons/dia). Administração da plataforma: defina `PLATFORM_ADMIN_EMAILS` (seu e-mail verificado) como **Secret** no painel da Cloudflare (Settings → Variables and Secrets) e abra `/plataforma`. Não coloque em `vars` do wrangler.jsonc: o deploy sobrescreveria o valor. **Nada disso foi exercitado contra serviços reais.**
 
 
 ## 2d. Deploy automático pelo GitHub Actions
