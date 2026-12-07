@@ -13,7 +13,7 @@ export function Login() {
   const [password, setPassword] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const { busy, error, setError, run } = useAsync();
-  const next = params.get("next") || "/c";
+  const next = params.get("next") || (params.get("novo") ? "/app" : "/c");
 
   if (auth.user && auth.ready && auth.meError) {
     return (

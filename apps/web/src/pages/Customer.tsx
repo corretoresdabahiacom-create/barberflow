@@ -36,7 +36,7 @@ export function CustomerPortal() {
       {auth.me?.user.emailVerified && <Chats />}
       <PushToggle />
       <div className="flex gap-3 text-sm">
-        {auth.me && auth.me.memberships.length > 0 && <Link to="/app" className="text-amber underline">Painel da barbearia</Link>}
+        <Link to="/app" className="text-amber underline">{auth.me && auth.me.memberships.length > 0 ? "Painel da barbearia" : "Sou dono: criar minha barbearia"}</Link>
         <button className="text-mute underline" onClick={() => auth.signOut()}>Sair</button>
       </div>
     </Shell>
