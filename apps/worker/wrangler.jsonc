@@ -23,7 +23,7 @@
   "vars": {
     "ENVIRONMENT": "production",
     "APP_NAME": "NaRégua",
-    "FIREBASE_PROJECT_ID": "",
+    "FIREBASE_PROJECT_ID": "barberflow-1d257",
     "TURNSTILE_SITE_KEY": "",
     "ALLOWED_ORIGINS": "",
     "PLATFORM_ADMIN_EMAILS": ""
