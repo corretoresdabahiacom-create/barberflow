@@ -14,7 +14,7 @@
     {
       "binding": "DB",
       "database_name": "naregua-db",
-      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+      "database_id": "27775e86-119b-49c8-b3a8-622a08a96d9e",
       "migrations_dir": "migrations"
     }
   ],
