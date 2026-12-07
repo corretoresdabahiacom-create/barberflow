@@ -7,6 +7,8 @@
     "test": "pnpm --filter @naregua/worker test",
     "typecheck": "pnpm -r typecheck",
     "build": "pnpm --filter @naregua/web build",
+    "cf:deploy": "pnpm --filter @naregua/worker exec wrangler deploy",
+    "cf:migrate": "pnpm --filter @naregua/worker exec wrangler d1 migrations apply naregua-db --remote",
     "dev:worker": "pnpm --filter @naregua/worker dev",
     "dev:web": "pnpm --filter @naregua/web dev"
   },

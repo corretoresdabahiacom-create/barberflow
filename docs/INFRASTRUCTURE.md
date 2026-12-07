@@ -37,6 +37,14 @@ npx wrangler secret put TURNSTILE_SECRET_KEY   # segredos continuam manuais
 ```
 Estado: a lógica pura tem teste (`scripts/deploy.test.mjs`) e as 4 migrações foram aplicadas do zero no D1 local; **o script nunca rodou contra a Cloudflare real**. Não ative nada pago (Grok, Firebase Blaze, domínio, plano pago do Workers).
 
+## 2c. Deploy pelo painel da Cloudflare (Workers Builds, integração com o GitHub)
+O monorepo tem o Worker em `apps/worker`; rodar `npx wrangler deploy` na raiz falha ("application detection... root of a workspace"). Configure em Workers → seu Worker → Settings → Build:
+- **Build command:** `pnpm build`
+- **Deploy command:** `pnpm cf:deploy`  (depois do 1º deploy, para migrações use `pnpm cf:migrate && pnpm cf:deploy`)
+- **Build variables:** `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`, `VITE_TURNSTILE_SITE_KEY`, `VITE_OPERATOR_*`
+- No `apps/worker/wrangler.jsonc`: `database_id` do D1 (crie `naregua-db` em Storage → D1, é grátis) e `FIREBASE_PROJECT_ID`/`TURNSTILE_SITE_KEY` em `vars`. Segredos (`TURNSTILE_SECRET_KEY`, `PLATFORM_ADMIN_EMAILS` etc.) em Settings → Variables and Secrets, como **Secret**.
+Validado localmente: `wrangler deploy --dry-run` roda da raiz via `pnpm cf:deploy`. Não validado: o build real na Cloudflare.
+
 ## 3. Build e deploy
 ```bash
 pnpm build                      # gera apps/web/dist
