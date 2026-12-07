@@ -68,6 +68,6 @@ IA (opcional, Fase 4): veja docs/AI.md. `npx wrangler secret put GEMINI_API_KEY`
 
 O job `deploy` de `.github/workflows/ci.yml` roda em push na `main` depois dos testes: `pnpm build` → `pnpm cf:migrate` → `pnpm cf:deploy`.
 - Secrets: `CLOUDFLARE_API_TOKEN` (modelo *Edit Cloudflare Workers* + *Account → D1 → Edit*) e `CLOUDFLARE_ACCOUNT_ID`.
-- Variables: `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_APP_ID`, `VITE_FIREBASE_PROJECT_ID`, `VITE_TURNSTILE_SITE_KEY`.
+- Variables (ou Secrets, o workflow aceita os dois): `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_APP_ID`, `VITE_FIREBASE_PROJECT_ID`, `VITE_TURNSTILE_SITE_KEY`.
 - Sem o token, o job é ignorado. Para não publicar duas vezes, desative o build automático do Workers Builds.
 - Sem migrações aplicadas o login entra no Firebase mas `/api/me` falha: a tela de login mostra o erro e oferece "Tentar de novo".
