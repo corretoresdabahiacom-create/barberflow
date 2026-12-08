@@ -14,7 +14,7 @@ type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 
 interface Provider {
   id: string;
-  enabled: (env: Env) => boolean;
+  enabled: (env: Env, req?: AiRequest) => boolean;
   run: (req: AiRequest, env: Env, f: FetchLike) => Promise<string>;
 }
 
@@ -47,7 +47,15 @@ export function chatCompletionsUrl(baseUrl: string): string {
 async function runOpenAi(url: string, key: string, model: string, req: AiRequest, f: FetchLike): Promise<string> {
   const data = (await postJson(f, url, { authorization: `Bearer ${key}` }, {
     model,
-    messages: [{ role: "system", content: req.system }, { role: "user", content: req.user }],
+    messages: [
+      { role: "system", content: req.system },
+      {
+        role: "user",
+        content: req.images?.length
+          ? [{ type: "text", text: req.user }, ...req.images.map((i) => ({ type: "image_url", image_url: { url: `data:${i.mime};base64,${i.data}` } }))]
+          : req.user,
+      },
+    ],
     max_tokens: req.maxTokens,
     temperature: 0.7,
   })) as { choices?: { message?: { content?: unknown } }[] };
@@ -59,7 +67,7 @@ async function runGemini(key: string, modelName: string, req: AiRequest, f: Fetc
   const model = encodeURIComponent(modelName);
   const data = (await postJson(f, `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { "x-goog-api-key": key }, {
     systemInstruction: { parts: [{ text: req.system }] },
-    contents: [{ role: "user", parts: [{ text: req.user }] }],
+    contents: [{ role: "user", parts: [{ text: req.user }, ...(req.images ?? []).map((i) => ({ inlineData: { mimeType: i.mime, data: i.data } }))] }],
     generationConfig: { maxOutputTokens: req.maxTokens, temperature: 0.7 },
   })) as { candidates?: { content?: { parts?: { text?: unknown }[] } }[] };
   return (data.candidates?.[0]?.content?.parts ?? []).map((p) => (typeof p.text === "string" ? p.text : "")).join("");
@@ -89,7 +97,7 @@ const PROVIDERS: Provider[] = [
   },
   {
     id: "workers-ai",
-    enabled: (e) => Boolean(e.AI),
+    enabled: (e, req) => Boolean(e.AI) && !req?.images?.length, // o modelo de texto do Workers AI não lê imagens
     run: async (req, env) => {
       const out = (await env.AI!.run(env.WORKERS_AI_MODEL || "@cf/meta/llama-3.1-8b-instruct", {
         messages: [{ role: "system", content: req.system }, { role: "user", content: req.user }],
@@ -106,10 +114,10 @@ const PROVIDERS: Provider[] = [
 ];
 
 export function createAiClient(f: FetchLike = (u, i) => fetch(u, i)): AiClient {
-  const chain = (env: Env): Provider[] => {
+  const chain = (env: Env, req?: AiRequest): Provider[] => {
     const order = (env.AI_PROVIDER_ORDER ?? "").split(",").map((s) => s.trim()).filter(Boolean);
     const ids = order.length ? order : DEFAULT_ORDER;
-    return ids.map((id) => PROVIDERS.find((p) => p.id === id)).filter((p): p is Provider => !!p && p.enabled(env));
+    return ids.map((id) => PROVIDERS.find((p) => p.id === id)).filter((p): p is Provider => !!p && p.enabled(env, req));
   };
   return {
     available: (env, extra = []) => [...extra.map((p) => p.label), ...chain(env).map((p) => p.id)],
@@ -119,7 +127,7 @@ export function createAiClient(f: FetchLike = (u, i) => fetch(u, i)): AiClient {
       type Step = { id: string; orgId?: string; run: () => Promise<string> };
       const steps: Step[] = [
         ...extra.map((p): Step => ({ id: p.label, orgId: p.id, run: () => runOrg(p, req, f) })),
-        ...(opts?.only ? [] : chain(env).map((p): Step => ({ id: p.id, run: () => p.run(req, env, f) }))),
+        ...(opts?.only ? [] : chain(env, req).map((p): Step => ({ id: p.id, run: () => p.run(req, env, f) }))),
       ];
       for (const st of steps) {
         if (Date.now() - started > AI_CHAIN_BUDGET_MS) break;

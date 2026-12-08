@@ -1,3 +1,4 @@
+import { StyleAdvisor } from "./pages/Style";
 import { Discover } from "./pages/Discover";
 import { Unsubscribe } from "./pages/Unsubscribe";
 import { Navigate, Route, Routes } from "react-router-dom";
@@ -17,6 +18,7 @@ export function App() {
         <Route path="/" element={<Landing />} />
         <Route path="/entrar" element={<Login />} />
         <Route path="/b/:slug" element={<PublicBooking />} />
+        <Route path="/b/:slug/estilo" element={<StyleAdvisor />} />
         <Route path="/agendamento/:id" element={<ManageAppointment />} />
         <Route path="/c" element={<CustomerPortal />} />
         <Route path="/app/*" element={<AdminApp />} />

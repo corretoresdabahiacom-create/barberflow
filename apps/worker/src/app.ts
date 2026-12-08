@@ -35,7 +35,10 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
       maxAge: 600,
     }),
   );
-  app.use("/api/*", bodyLimit({ maxSize: 64 * 1024, onError: (c) => c.json({ error: { code: "payload_too_large", message: "Corpo da requisição grande demais" } }, 413) }));
+  // 64 KB em tudo; só a rota de foto do "Monte seu visual" aceita ~2 MB (foto já reduzida no navegador).
+  const small = bodyLimit({ maxSize: 64 * 1024, onError: (c) => c.json({ error: { code: "payload_too_large", message: "Corpo da requisição grande demais" } }, 413) });
+  const photo = bodyLimit({ maxSize: 2 * 1024 * 1024, onError: (c) => c.json({ error: { code: "payload_too_large", message: "Foto grande demais" } }, 413) });
+  app.use("/api/*", (c, next) => (c.req.method === "POST" && /^\/api\/me\/units\/[^/]+\/style$/.test(c.req.path) ? photo(c, next) : small(c, next)));
 
   app.get("/api/health", (c) => c.json({ ok: true, app: c.env.APP_NAME, env: c.env.ENVIRONMENT }));
   app.route("/api/public", publicRoutes);

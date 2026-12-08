@@ -49,3 +49,11 @@ Além dos provedores do servidor (variáveis acima), o proprietário cadastra **
 - **Teste:** botão "Testar" chama só aquele provedor (não gasta a cota diária; 6/min). O painel mostra o último status (ok / chave recusada / limite atingido / fora do ar…); nunca o texto de erro do provedor.
 - **Permissões:** só quem tem `org.manage` (proprietário). Adicionar, alterar e remover vão para a auditoria (sem a chave).
 - **Honestidade:** testado só com `fetch` falso (12 testes novos); nenhum provedor real foi chamado.
+
+
+## Monte seu visual (foto → corte, barba, roupa, ocasião)
+
+- Cliente logado (e-mail verificado) abre `/b/:slug/estilo`, tira selfie (câmera ou galeria), escolhe ocasião e estilo e recebe um "look card".
+- O dono liga em **IA → Monte seu visual** (`ai_settings.style_enabled`); exige IA ligada e um provedor **com visão** (Gemini, Groq/OpenRouter com modelo de visão, etc.). Workers AI (texto) é pulado quando há imagem. Conta na cota diária (`ai_usage.feature = 'style_advice'`); limite de 3 pedidos/min por usuário.
+- A foto é reduzida no navegador (≤768 px, JPEG, sem EXIF), enviada em base64 (limite de corpo de 2 MB só nesta rota), checada por magic bytes e **nunca gravada nem logada**; resposta `Cache-Control: no-store`. Auditoria registra só ocasião/estilo/consentimento.
+- Exige consentimento explícito e declaração de 18+. O prompt proíbe inferir raça, idade, saúde, religião, orientação e identificar a pessoa. A saída é sanitizada e o serviço sugerido só é aceito se for um serviço real e ativo da barbearia.

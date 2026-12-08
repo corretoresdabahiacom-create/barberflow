@@ -97,6 +97,10 @@ export function PublicBooking() {
       {page.professionals.length === 0 && <Notice kind="warn">Esta barbearia ainda não publicou horários.</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
 
+      <Link to={`/b/${slug}/estilo`} className="glass block rounded-2xl p-3 text-sm">
+        <b className="text-amber">✨ Monte seu visual</b> — tire uma selfie e veja cortes, barba e roupa para sua ocasião.
+      </Link>
+
       <section aria-labelledby="s1" className="space-y-2">
         <h2 id="s1" className="font-semibold">1. Profissional</h2>
         <div className="grid gap-2 sm:grid-cols-2">

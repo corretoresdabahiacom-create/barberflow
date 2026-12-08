@@ -41,10 +41,18 @@ export interface Env {
   WORKERS_AI_MODEL?: string;
 }
 
+export interface AiImage {
+  mime: "image/jpeg" | "image/png" | "image/webp";
+  /** Base64 puro (sem prefixo data:). Só em memória durante a chamada: nunca é gravado nem logado. */
+  data: string;
+}
+
 export interface AiRequest {
   system: string;
   user: string;
   maxTokens: number;
+  /** Imagens para modelos com visão. Provedores sem visão (Workers AI texto) são pulados quando há imagens. */
+  images?: AiImage[];
 }
 
 export interface AiResult {

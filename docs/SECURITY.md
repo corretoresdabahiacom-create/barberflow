@@ -61,3 +61,8 @@ Limitações assumidas (não resolvidas):
 
 ### IA: chaves de terceiros (2026-12-07)
 Chaves de API de IA cadastradas no painel são cifradas (AES-GCM, `AI_KEY_SECRET`, AAD = organização + id) e nunca retornam pela API nem entram em log/auditoria. Endereços de provedores "compatíveis" passam por validação anti-SSRF. Risco residual: quem controla o Secret `AI_KEY_SECRET` e o banco consegue decifrar; troque o segredo se houver suspeita (as chaves precisam ser recadastradas).
+
+
+## Monte seu visual (foto do cliente) — 2026-12-08
+
+Dado pessoal sensível em potencial (imagem de rosto). Mitigações: consentimento + 18+ obrigatórios no corpo da requisição; foto só em memória, sem persistência/log/cache; EXIF removido no cliente; validação de magic bytes e tamanho; rate limit por usuário e cota por organização; recurso desligado por padrão e controlado pelo dono; prompt sem inferência de atributos sensíveis; saída sanitizada. Risco residual: o provedor de IA escolhido processa a imagem sob os termos dele (informado ao cliente na tela). Ver LGPD no documento legal antes de ativar em produção.

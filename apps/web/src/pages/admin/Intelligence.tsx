@@ -5,7 +5,7 @@ import { api, errMsg } from "../../lib/api";
 import { AiProviders } from "./AiProviders";
 import { orgPath, useAdmin } from "./ctx";
 
-interface AiStatus { enabled: boolean; providers: string[]; orgDailyQuota: number; planDailyQuota: number; effectiveDailyQuota: number; usedToday: number; notice: string }
+interface AiStatus { enabled: boolean; styleEnabled: boolean; providers: string[]; orgDailyQuota: number; planDailyQuota: number; effectiveDailyQuota: number; usedToday: number; notice: string }
 interface Metrics { periodDays: number; appointments: Record<string, number>; completedRevenueCents: number; newCustomers: number; topServices: { name: string; count: number; revenueCents: number }[] }
 
 export function Intelligence() {
@@ -37,9 +37,15 @@ export function Intelligence() {
         {isOwner && (
           <div className="flex flex-wrap items-end gap-2">
             <Field label="Cota diária da barbearia"><Input inputMode="numeric" value={quota} onChange={(e) => setQuota(e.target.value)} /></Field>
-            <Button disabled={busy || !Number.isInteger(q) || q < 0 || q > 1000} onClick={async () => { if (await run(() => api(orgPath(orgId, "/ai/settings"), { method: "PUT", auth: true, body: { enabled: !st.enabled, dailyQuota: q } }))) await load(); }}>{st.enabled ? "Desligar IA" : "Ligar IA"}</Button>
+            <Button disabled={busy || !Number.isInteger(q) || q < 0 || q > 1000} onClick={async () => { if (await run(() => api(orgPath(orgId, "/ai/settings"), { method: "PUT", auth: true, body: { enabled: !st.enabled, dailyQuota: q, styleEnabled: st.styleEnabled } }))) await load(); }}>{st.enabled ? "Desligar IA" : "Ligar IA"}</Button>
           </div>)}
         {!isOwner && !st.enabled && <p className="text-sm text-mute">Peça ao proprietário para ligar a IA.</p>}
+        {isOwner && st.enabled && (
+          <label className="flex items-start gap-2 pt-2 text-sm">
+            <input type="checkbox" className="mt-1" checked={st.styleEnabled} disabled={busy}
+              onChange={async (e) => { if (await run(() => api(orgPath(orgId, "/ai/settings"), { method: "PUT", auth: true, body: { enabled: true, dailyQuota: q, styleEnabled: e.target.checked } }))) await load(); }} />
+            <span><b>Monte seu visual</b> (cliente tira selfie e recebe sugestão de corte, barba e roupa). Usa um provedor com visão (ex.: Gemini) e conta na cota diária. A foto não é guardada.</span>
+          </label>)}
       </Card>
 
       {isOwner && <AiProviders onChange={load} />}

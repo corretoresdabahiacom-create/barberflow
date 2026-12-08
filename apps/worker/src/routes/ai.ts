@@ -15,8 +15,8 @@ export const aiRoutes = new Hono<AppEnv>();
 aiRoutes.route("/", aiProviderRoutes);
 
 /** Gera texto: provedores da organização primeiro (na ordem do fallback), depois os do servidor. */
-async function generate(c: import("hono").Context<AppEnv>, req: AiRequest): Promise<AiResult> {
-  const org = c.get("org");
+export async function generateForOrg(c: import("hono").Context<AppEnv>, orgId: string, req: AiRequest): Promise<AiResult> {
+  const org = { id: orgId };
   const extra = await loadOrgProviders(c, org.id);
   const now = isoNow(c.get("deps").now());
   try {
@@ -30,12 +30,14 @@ async function generate(c: import("hono").Context<AppEnv>, req: AiRequest): Prom
   }
 }
 
-type Feature = "campaign_copy" | "service_description" | "insights";
+const generate = (c: import("hono").Context<AppEnv>, req: AiRequest) => generateForOrg(c, c.get("org").id, req);
 
-interface Settings { enabled: number; daily_quota: number }
+export type Feature = "campaign_copy" | "service_description" | "insights" | "style_advice";
 
-async function loadSettings(db: D1Database, orgId: string): Promise<Settings> {
-  return (await db.prepare("SELECT enabled, daily_quota FROM ai_settings WHERE organization_id = ?").bind(orgId).first<Settings>()) ?? { enabled: 0, daily_quota: 20 };
+interface Settings { enabled: number; daily_quota: number; style_enabled: number }
+
+export async function loadSettings(db: D1Database, orgId: string): Promise<Settings> {
+  return (await db.prepare("SELECT enabled, daily_quota, style_enabled FROM ai_settings WHERE organization_id = ?").bind(orgId).first<Settings>()) ?? { enabled: 0, daily_quota: 20, style_enabled: 0 };
 }
 
 async function usedToday(db: D1Database, orgId: string, day: string): Promise<number> {
@@ -52,6 +54,7 @@ aiRoutes.get("/ai", async (c) => {
   const limit = Math.min(s.daily_quota, plan.aiDailyQuota);
   return c.json({
     enabled: s.enabled === 1,
+    styleEnabled: s.style_enabled === 1,
     providers: deps.ai.available(c.env, await loadOrgProviders(c, org.id)), // nomes apenas; nunca chaves
     canStoreKeys: secretUsable(c.env.AI_KEY_SECRET),
     orgDailyQuota: s.daily_quota,
@@ -66,14 +69,14 @@ aiRoutes.put("/ai/settings", async (c) => {
   const org = c.get("org");
   const user = c.get("user");
   requirePerm(org, "org.manage");
-  const b = await parseBody(c, z.object({ enabled: z.boolean(), dailyQuota: z.number().int().min(0).max(1000) }).strict());
+  const b = await parseBody(c, z.object({ enabled: z.boolean(), dailyQuota: z.number().int().min(0).max(1000), styleEnabled: z.boolean().optional() }).strict());
   const now = isoNow(c.get("deps").now());
   await c.env.DB.batch([
     c.env.DB.prepare(
-      `INSERT INTO ai_settings (organization_id, enabled, daily_quota, updated_by_user_id, updated_at) VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT(organization_id) DO UPDATE SET enabled = excluded.enabled, daily_quota = excluded.daily_quota, updated_by_user_id = excluded.updated_by_user_id, updated_at = excluded.updated_at`,
-    ).bind(org.id, b.enabled ? 1 : 0, b.dailyQuota, user.id, now),
-    auditStmt(c.env.DB, { orgId: org.id, actorUserId: user.id, action: "ai.settings_changed", entity: "ai_settings", entityId: org.id, details: { enabled: b.enabled, dailyQuota: b.dailyQuota }, now }),
+      `INSERT INTO ai_settings (organization_id, enabled, daily_quota, style_enabled, updated_by_user_id, updated_at) VALUES (?, ?, ?, COALESCE(?, 0), ?, ?)
+       ON CONFLICT(organization_id) DO UPDATE SET enabled = excluded.enabled, daily_quota = excluded.daily_quota, style_enabled = COALESCE(?, ai_settings.style_enabled), updated_by_user_id = excluded.updated_by_user_id, updated_at = excluded.updated_at`,
+    ).bind(org.id, b.enabled ? 1 : 0, b.dailyQuota, b.styleEnabled === undefined ? null : b.styleEnabled ? 1 : 0, user.id, now, b.styleEnabled === undefined ? null : b.styleEnabled ? 1 : 0),
+    auditStmt(c.env.DB, { orgId: org.id, actorUserId: user.id, action: "ai.settings_changed", entity: "ai_settings", entityId: org.id, details: { enabled: b.enabled, dailyQuota: b.dailyQuota, styleEnabled: b.styleEnabled ?? null }, now }),
   ]);
   return c.json({ ok: true });
 });
@@ -83,15 +86,21 @@ aiRoutes.put("/ai/settings", async (c) => {
  * Falha do provedor devolve a reserva (status `error` não conta).
  */
 async function withAi<T>(c: import("hono").Context<AppEnv>, feature: Feature, run: () => Promise<{ value: T; provider: string }>): Promise<T> {
-  const org = c.get("org");
+  return withAiFor(c, c.get("org").id, feature, run);
+}
+
+/** Igual a `withAi`, para um `orgId` explícito (ex.: cliente final usando o recurso da barbearia). */
+export async function withAiFor<T>(c: import("hono").Context<AppEnv>, orgId: string, feature: Feature, run: () => Promise<{ value: T; provider: string }>): Promise<T> {
+  const org = { id: orgId };
   const user = c.get("user");
   const deps = c.get("deps");
   const nowMs = deps.now().getTime();
   const now = toIso(nowMs);
   const day = now.slice(0, 10);
 
-  rateLimit(`ai:${user.id}`, 10, 60_000, nowMs);
+  rateLimit(`ai:${user.id}`, feature === "style_advice" ? 3 : 10, 60_000, nowMs);
   const s = await loadSettings(c.env.DB, org.id);
+  if (feature === "style_advice" && s.style_enabled !== 1) throw new HttpError(403, "style_disabled", "O recurso Monte seu visual não está ativo nesta barbearia.");
   if (s.enabled !== 1) throw new HttpError(403, "ai_disabled", "A IA está desativada nesta organização. O proprietário pode ativá-la em Ajustes de IA.");
   if (deps.ai.available(c.env, await loadOrgProviders(c, org.id)).length === 0) throw new HttpError(409, "ai_not_configured", "Nenhum provedor de IA configurado. O proprietário pode adicionar um em IA → Provedores.");
   const plan = await effectivePlan(c.env.DB, org.id, now);

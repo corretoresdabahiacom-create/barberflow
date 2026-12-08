@@ -28,3 +28,7 @@ Arquivos numerados em `apps/worker/migrations/`. Local: `pnpm --filter @naregua/
 
 ## IA por organização (migração 0005)
 `ai_providers`: provedores cadastrados pelo proprietário (`kind`, `label`, `model`, `base_url` só para "compatível com OpenAI", `api_key_enc` cifrada, `key_hint` com 4 caracteres, `position` = ordem do fallback, `enabled`, `last_status`). Isolada por `organization_id`; listada na varredura estática de tenant.
+
+
+### Migração 0006 (Monte seu visual)
+`ai_settings.style_enabled` (0/1, padrão 0) e novo valor `style_advice` no CHECK de `ai_usage.feature` (tabela recriada).

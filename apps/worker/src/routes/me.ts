@@ -8,9 +8,11 @@ import { HttpError, notFound, parseBody } from "../lib/http";
 import { isoNow, newId } from "../lib/util";
 import { meExtraRoutes } from "./meExtra";
 import { loadPublicUnit } from "./public";
+import { styleRoutes } from "./style";
 
 export const meRoutes = new Hono<AppEnv>();
 meRoutes.use("*", requireAuth);
+meRoutes.route("/", styleRoutes);
 
 /**
  * Convites pendentes viram vínculos ativos e registros de cliente com o MESMO e-mail

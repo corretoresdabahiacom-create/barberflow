@@ -82,7 +82,7 @@ export const pusher = {
 /** IA falsa: registra os prompts recebidos (para provar que não há dados pessoais) e falha sob demanda. */
 export const fakeAi = {
   providers: ["fake"] as string[],
-  calls: [] as { system: string; user: string }[],
+  calls: [] as { system: string; user: string; images?: number }[],
   reply: '{"subject":"Volte para a régua, {{nome}}","body":"Olá {{nome}}, sentimos sua falta!"}',
   fail: false,
   hold: null as Promise<void> | null,
@@ -95,7 +95,7 @@ export const testDeps: AppDeps = {
     available: (env, extra) => (fakeAi.realFetch ? createAiClient(fakeAi.realFetch).available(env, extra) : fakeAi.providers),
     generate: async (req, env, extra, opts) => {
       if (fakeAi.realFetch) return createAiClient(fakeAi.realFetch).generate(req, env, extra, opts);
-      fakeAi.calls.push({ system: req.system, user: req.user });
+      fakeAi.calls.push({ system: req.system, user: req.user, images: req.images?.length ?? 0 });
       if (fakeAi.hold) await fakeAi.hold;
       if (fakeAi.fail) throw new Error("ai_unavailable");
       return { text: fakeAi.reply, provider: "fake" };
