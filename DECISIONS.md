@@ -75,3 +75,6 @@ A pedido do dono do projeto, o workflow `backup.yml`, o script `drive-backup.mjs
 **Decisão:** o proprietário cadastra provedores de IA no painel (tabela `ai_providers`); a ordem da lista é o fallback; chaves cifradas com AES-GCM usando o Secret `AI_KEY_SECRET`. Limite de 20 por organização e orçamento de 55 s por chamada, para a cadeia não virar espera infinita.
 **Alternativas descartadas:** chaves só como Secrets do Worker (exige redeploy e acesso ao painel da Cloudflare a cada troca); chaves em texto no D1 (vazamento do banco = vazamento das chaves).
 **Consequência:** depende de um segredo de servidor adicional; perder/trocar o segredo invalida as chaves salvas.
+
+## ADR-025 — Monte seu visual sem armazenar fotos
+O repositório Style estava vazio, então o recurso foi desenhado do zero. Decisão: a foto não é persistida (nem em D1 nem em R2, que teria custo/risco); vai direto ao provedor de IA com visão e é descartada. Alternativas descartadas: guardar histórico de looks (aumenta risco LGPD) e IA no navegador (pesada, pior qualidade). Consequência: sem histórico; o cliente refaz quando quiser.
