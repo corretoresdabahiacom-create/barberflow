@@ -257,9 +257,9 @@ describe("cadeia de provedores (fetch falso; nenhum provedor real foi chamado)",
 
   it("foto: se os provedores com visão falham, o Workers AI (llava) assume; texto puro não usa o de visão", async () => {
     const calls: { model: string; input: { image?: number[] } }[] = [];
-    const AI = { run: async (model: string, input: { image?: number[] }) => (calls.push({ model, input }), { description: "corte degradê" }) };
+    const AI = { run: async (model: string, input: unknown) => (calls.push({ model, input: input as { image?: number[] } }), { description: "corte degradê" }) };
     const ai = createAiClient(async () => json({}, 429));
-    const withImg = { ...req, images: [{ mime: "image/jpeg", data: btoa("abc") }] };
+    const withImg = { ...req, images: [{ mime: "image/jpeg" as const, data: btoa("abc") }] };
     const r = await ai.generate(withImg, env({ GEMINI_API_KEY: "g", AI }));
     expect(r.text).toBe("corte degradê");
     expect(r.provider).toBe("workers-ai-vision");
