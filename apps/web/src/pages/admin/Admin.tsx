@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { NavLink, Navigate, Route, Routes, Link, useLocation } from "react-router-dom";
-import { Banknote, BarChart3, Bell, Boxes, Brain, CalendarDays, Contact, Home as HomeIcon, KeyRound, LayoutDashboard, LogOut, Megaphone, Menu, MessageCircle, Network, Package, Scissors, Settings as Cog, Sparkles, User, UserCog, Users, Wallet, Workflow, type LucideIcon } from "lucide-react";
-import { Ico, type Tone } from "../../components/Ico";
+import { LogOut, Menu, User } from "lucide-react";
+import { Ico } from "../../components/Ico";
 import { Modal } from "../../components/Modal";
 import { Button, Card, Field, Input, Logo, Notice, Spinner, useAsync } from "../../components/ui";
 import { api, errMsg } from "../../lib/api";
@@ -21,37 +21,11 @@ import { Finance } from "./Finance";
 import { Customers, Team } from "./People";
 import { Stock } from "./Stock";
 import { Reports, Settings } from "./Settings";
-
-interface NavItem { to: string; label: string; short?: string; icon: LucideIcon; tone: Tone; perm?: string }
-const NAV: [string, NavItem[]][] = [
-  ["Principal", [
-    { to: "inicio", label: "Início", icon: LayoutDashboard, tone: "amber" },
-    { to: "agenda", label: "Agenda", icon: CalendarDays, tone: "blue" },
-    { to: "conversas", label: "Conversas", short: "Chat", icon: MessageCircle, tone: "green", perm: "chat.read" },
-    { to: "clientes", label: "Clientes", icon: Contact, tone: "violet", perm: "customer.read" },
-  ]],
-  ["Gestão", [
-    { to: "profissionais", label: "Equipe de trabalho", icon: Scissors, tone: "amber", perm: "catalog.read" },
-    { to: "servicos", label: "Serviços", icon: Sparkles, tone: "teal", perm: "catalog.read" },
-    { to: "acessos", label: "Acessos", icon: KeyRound, tone: "slate", perm: "user.manage" },
-    { to: "estoque", label: "Estoque", icon: Package, tone: "blue", perm: "stock.read" },
-  ]],
-  ["Dinheiro", [
-    { to: "financeiro", label: "Financeiro", icon: Wallet, tone: "green", perm: "finance.read" },
-    { to: "relatorios", label: "Relatórios", icon: BarChart3, tone: "violet", perm: "report.read" },
-  ]],
-  ["Crescer", [
-    { to: "campanhas", label: "Campanhas", icon: Megaphone, tone: "red", perm: "marketing.manage" },
-    { to: "automacao", label: "Automação", icon: Workflow, tone: "teal", perm: "org.manage" },
-    { to: "ia", label: "IA", icon: Brain, tone: "violet", perm: "ai.use" },
-    { to: "rede", label: "Rede", icon: Network, tone: "blue", perm: "org.manage" },
-  ]],
-  ["Conta", [
-    { to: "plano", label: "Plano", icon: Banknote, tone: "amber", perm: "org.manage" },
-    { to: "avisos", label: "Avisos", icon: Bell, tone: "red" },
-    { to: "ajustes", label: "Ajustes", icon: Cog, tone: "slate", perm: "agenda.read" },
-  ]],
-];
+import { NAV, type NavItem } from "./nav";
+import { Indicators } from "./Indicators";
+import { Club } from "./Club";
+import { Personalize } from "./Personalize";
+import { applyTheme, usePrefs } from "../../lib/prefs";
 
 const ORG_KEY = "naregua.org";
 const safeGet = () => { try { return localStorage.getItem(ORG_KEY); } catch { return null; } };
@@ -114,11 +88,19 @@ function Panel({ orgs }: { orgs: [string, string][] }) {
   useEffect(() => { setUnits(null); setPerms(null); void reloadUnits(); }, [reloadUnits]);
 
   const ctx = useMemo(() => units && perms ? { orgId, orgName, units, perms, can: (p: string) => perms.has(p), reloadUnits } : null, [orgId, orgName, units, perms, reloadUnits]);
+  const [prefs] = usePrefs(orgId);
+  const [brandAccent, setBrandAccent] = useState<string>("amber");
+  useEffect(() => { setBrandAccent("amber"); api<{ accent: string }>(orgPath(orgId, "/branding"), { auth: true }).then((b) => setBrandAccent(b.accent)).catch(() => undefined); }, [orgId, loc.pathname === "/app/personalizar"]);
+  useEffect(() => { applyTheme(prefs.accent ?? brandAccent, prefs.density); return () => applyTheme(undefined, "comfortable"); }, [prefs.accent, prefs.density, brandAccent]);
   const visible = (p?: string) => !p || perms?.has(p) || (p === "agenda.read" && (perms?.has("agenda.read_own") || perms?.has("agenda.read")));
-  const groups = NAV.map(([g, items]) => [g, items.filter((i) => visible(i.perm))] as const).filter(([, items]) => items.length > 0);
-  const main = ["inicio", "agenda", "conversas", "clientes"];
+  const keep = (i: NavItem) => visible(i.perm) && (!prefs.hidden.includes(i.to) || i.to === "personalizar" || i.to === "inicio");
+  const groups = NAV.map(([g, items]) => [g, items.filter(keep)] as const).filter(([, items]) => items.length > 0);
+  const flatAll = NAV.flatMap(([, items]) => items).filter((i) => visible(i.perm));
+  const mainDefault = ["inicio", "agenda", "conversas", "clientes"];
+  const chosen = prefs.bottom.filter((k) => flatAll.some((i) => i.to === k));
+  const main = chosen.length ? chosen : mainDefault;
   const flat = groups.flatMap(([, items]) => items);
-  const bottom = main.map((k) => flat.find((i) => i.to === k)).filter((i): i is NavItem => !!i);
+  const bottom = main.map((k) => flatAll.find((i) => i.to === k)).filter((i): i is NavItem => !!i);
   const more = flat.filter((i) => !main.includes(i.to));
   const moreOn = more.some((i) => loc.pathname.startsWith(`/app/${i.to}`));
 
@@ -159,6 +141,9 @@ function Panel({ orgs }: { orgs: [string, string][] }) {
             <Route path="clientes" element={<Customers />} />
             <Route path="acessos" element={<Team />} />
             <Route path="relatorios" element={<Reports />} />
+            <Route path="indicadores" element={<Indicators />} />
+            <Route path="clube" element={<Club />} />
+            <Route path="personalizar" element={<Personalize />} />
             <Route path="financeiro" element={<Finance />} />
             <Route path="estoque" element={<Stock />} />
             <Route path="conversas" element={<Chat />} />
@@ -175,7 +160,7 @@ function Panel({ orgs }: { orgs: [string, string][] }) {
         )}
       </div>
 
-      <nav className="bar only-mobile" aria-label="Navegação"><div className="mx-auto grid max-w-xl grid-cols-5">
+      <nav className="bar only-mobile" aria-label="Navegação"><div className="mx-auto grid max-w-xl" style={{ gridTemplateColumns: `repeat(${bottom.length + 1}, minmax(0, 1fr))` }}>
         {bottom.map((i) => <NavLink key={i.to} to={`/app/${i.to}`} className={({ isActive }) => (isActive ? "on" : "")}><i.icon size={22} />{i.short ?? i.label}</NavLink>)}
         <button className={moreOn || moreOpen ? "on" : ""} onClick={() => setMoreOpen(true)}><Menu size={22} />Mais</button>
       </div></nav>

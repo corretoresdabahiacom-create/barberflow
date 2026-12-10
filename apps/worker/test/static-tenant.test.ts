@@ -14,6 +14,7 @@ const TENANT = [
   "customers", "customer_consents", "appointments", "appointment_items", "appointment_slots", "appointment_history", "payments", "audit_logs",
   "expenses", "commission_rules", "commission_entries", "cash_sessions", "products", "stock_movements", "loyalty_ledger", "outbox",
   "chat_threads", "chat_messages", "campaigns", "ai_settings", "ai_usage", "ai_providers", "org_subscriptions", "network_members",
+  "org_branding", "club_plans", "club_members", "club_charges",
 ];
 
 interface Stmt { file: string; line: number; sql: string; lineText: string }

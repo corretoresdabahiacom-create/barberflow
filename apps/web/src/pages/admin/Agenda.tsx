@@ -10,7 +10,7 @@ import { api, errMsg, newIdemKey } from "../../lib/api";
 import { addDaysStr, dayRangeUtc, fmtDateTime, fmtTime, todayIn } from "../../lib/dates";
 import { orgPath, useAdmin } from "./ctx";
 
-interface Appt { id: string; unit_id: string; professional_id: string; professional_name: string; customer_name: string; customer_phone: string | null; starts_at: string; ends_at: string; status: string; source: string; total_cents: number; duration_min: number }
+interface Appt { id: string; customer_id?: string; unit_id: string; professional_id: string; professional_name: string; customer_name: string; customer_phone: string | null; starts_at: string; ends_at: string; status: string; source: string; total_cents: number; duration_min: number }
 
 interface Pro { id: string; name: string; status: string; unitIds: string[] }
 interface Svc { id: string; name: string; price_cents: number; duration_min: number; status: string }
@@ -31,6 +31,8 @@ export function Agenda() {
   const [list, setList] = useState<Appt[] | null>(null);
   const [pros, setPros] = useState<Pro[]>([]);
   const [filter, setFilter] = useState("");
+  const [club, setClub] = useState<"" | "with" | "without">("");
+  const [clubIds, setClubIds] = useState<Set<string> | null>(null);
   const [view, setView] = useState<"lista" | "equipe">("equipe");
   const [showNew, setShowNew] = useState(false);
   const [payFor, setPayFor] = useState<Appt | null>(null);
@@ -53,22 +55,24 @@ export function Agenda() {
     api<{ professionals: Pro[] }>(orgPath(orgId, "/professionals"), { auth: true }).then((r) => setPros(r.professionals.filter((p) => p.status === "active" && (!unit || p.unitIds.includes(unit.id))))).catch(() => setPros([]));
   }, [orgId, unit, can]);
 
+  useEffect(() => { api<{ customerIds: string[] }>(orgPath(orgId, "/club/active-customers"), { auth: true }).then((r) => setClubIds(new Set(r.customerIds))).catch(() => setClubIds(null)); }, [orgId]);
   const act = (id: string, action: string, body: unknown = {}) => run(async () => { await api(orgPath(orgId, `/appointments/${id}/${action}`), { method: "POST", body, auth: true }); await load(); });
   const day = useMemo(() => new Date(`${date}T12:00:00Z`).toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long", timeZone: "UTC" }), [date]);
   const live = (list ?? []).filter((a) => a.status !== "cancelled");
-  const shown = (list ?? []).filter((a) => !filter || a.professional_id === filter);
+  const shown = (list ?? []).filter((a) => (!filter || a.professional_id === filter) && (!club || !clubIds || (club === "with") === clubIds.has(a.customer_id ?? "")));
   const cols = useMemo(() => {
     const m = new Map<string, { id: string; name: string; items: Appt[] }>();
     for (const p of pros) if (!filter || p.id === filter) m.set(p.id, { id: p.id, name: p.name, items: [] });
     for (const a of shown) { if (!m.has(a.professional_id)) m.set(a.professional_id, { id: a.professional_id, name: a.professional_name, items: [] }); m.get(a.professional_id)!.items.push(a); }
     return [...m.values()];
   }, [pros, shown, filter]);
+  const statusEdge: Record<string, string> = { pending: "#f2b134", confirmed: "#5b9bff", completed: "#6fcf97", cancelled: "#8b93a1", no_show: "#ef7b6b" };
   const money = live.filter((a) => a.status !== "no_show").reduce((t, a) => t + a.total_cents, 0);
   const strip = Array.from({ length: 7 }, (_, i) => addDaysStr(date, i - 1));
 
   const card = (a: Appt, showPro: boolean) => {
     return (
-      <Card key={a.id} className={`space-y-2 !rounded-3xl !p-3 ${a.status === "cancelled" ? "opacity-55" : ""}`}>
+      <Card key={a.id} className={`space-y-2 !rounded-3xl !p-3 ${a.status === "cancelled" ? "opacity-55" : ""}`} style={{ borderLeft: `4px solid ${statusEdge[a.status] ?? "transparent"}` }}>
         <div className="flex items-center gap-3">
           <Avatar name={a.customer_name} size={40} />
           <div className="min-w-0 flex-1"><div className="truncate font-semibold">{a.customer_name}</div><div className="text-xs text-mute">{showPro ? `${a.professional_name} · ` : ""}{formatBRL(a.total_cents)} · {a.source === "public" ? "link" : a.source === "portal" ? "app" : "painel"}</div></div>
@@ -90,13 +94,13 @@ export function Agenda() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-auto text-2xl font-extrabold capitalize">{day}</h1>
+        <h1 className="mr-auto text-2xl font-extrabold first-letter:uppercase">{day}</h1>
         {units.length > 1 && <Select aria-label="Unidade" value={unit?.id} onChange={(e) => setUnitId(e.target.value)} className="max-w-44">{units.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</Select>}
         {can("agenda.write") && <Button onClick={() => setShowNew(true)}><Plus size={16} className="mr-1 inline" />Novo</Button>}
       </div>
 
       <div className="hscroll" role="group" aria-label="Dias">
-        <button className="dayc" onClick={() => setDate(todayIn(tz))} aria-pressed={date === todayIn(tz)}><span className="text-[0.68rem] uppercase opacity-75">ir p/</span><span className="font-bold">Hoje</span></button>
+        {date !== todayIn(tz) && <button className="dayc" onClick={() => setDate(todayIn(tz))}><span className="text-[0.68rem] uppercase opacity-75">voltar</span><span className="font-bold">Hoje</span></button>}
         {strip.map((d) => { const dt = new Date(`${d}T12:00:00Z`); return (
           <button key={d} className="dayc" aria-pressed={d === date} onClick={() => setDate(d)}>
             <span className="text-[0.68rem] uppercase opacity-75">{dt.toLocaleDateString("pt-BR", { weekday: "short", timeZone: "UTC" }).replace(".", "")}</span><span className="text-xl font-bold leading-none">{dt.getUTCDate()}</span>
@@ -117,6 +121,11 @@ export function Agenda() {
             <button key={id} className={`chip ${filter === id ? "!border-amber !bg-amber/20 !text-amber" : ""}`} onClick={() => setFilter(filter === id ? "" : id)}>{n}<span className="opacity-60">· {live.filter((a) => a.professional_id === id).length}</span></button>
           ))}
         </div>
+        {clubIds && clubIds.size > 0 && (
+          <select aria-label="Clube" value={club} onChange={(e) => setClub(e.target.value as typeof club)} className="min-h-9 rounded-full border border-white/15 bg-white/10 px-3 text-xs">
+            <option value="">Clube: todos</option><option value="with">Com clube</option><option value="without">Sem clube</option>
+          </select>
+        )}
         <div className="flex gap-1" role="group" aria-label="Modo de exibição">
           <button className={`pill grid size-10 place-items-center ${view === "equipe" ? "pill-on" : ""}`} aria-label="Por barbeiro" aria-pressed={view === "equipe"} onClick={() => setView("equipe")}><Columns3 size={17} /></button>
           <button className={`pill grid size-10 place-items-center ${view === "lista" ? "pill-on" : ""}`} aria-label="Lista" aria-pressed={view === "lista"} onClick={() => setView("lista")}><List size={17} /></button>
@@ -147,7 +156,7 @@ export function Agenda() {
 }
 
 function Stat({ icon, tone, label, value }: { icon: typeof Users; tone: "blue" | "green" | "violet"; label: string; value: string }) {
-  return <div className="glass flex items-center gap-2 !rounded-2xl !p-2.5"><Ico icon={icon} tone={tone} size={36} /><div className="min-w-0"><div className="truncate text-sm font-bold">{value}</div><div className="text-[0.7rem] text-mute">{label}</div></div></div>;
+  return <div className="glass flex min-w-0 items-center gap-1.5 !rounded-2xl !p-2"><Ico icon={icon} tone={tone} size={30} /><div className="min-w-0 flex-1"><div className="whitespace-nowrap text-[0.95rem] font-bold leading-tight">{value}</div><div className="whitespace-nowrap text-[0.65rem] leading-tight text-mute">{label}</div></div></div>;
 }
 
 /** Mensagem rápida ao cliente por WhatsApp (modelos editáveis; o app só abre o WhatsApp, não envia por conta própria). */

@@ -12,10 +12,11 @@ import { api, errMsg } from "../lib/api";
 import { fmtDateTime, fmtTime } from "../lib/dates";
 import { useAuth } from "../lib/auth";
 
-interface Service { id: string; name: string; description: string | null; priceCents: number; durationMin: number }
+interface Service { id: string; name: string; description: string | null; priceCents: number; durationMin: number; featured?: boolean }
 interface Pro { id: string; name: string; bio: string | null; services: Service[] }
 interface UnitPage {
   unit: { slug: string; name: string; organizationName: string; address: string | null; phone: string | null; timezone: string; cancelWindowMin: number; maxDaysAhead: number };
+  branding?: { accent: string; tagline: string | null };
   professionals: Pro[];
   turnstileSiteKey: string | null;
 }
@@ -39,6 +40,13 @@ export function PublicBooking() {
   const onToken = useCallback((t: string | null) => setToken(t), []);
   const formRef = useRef<HTMLElement>(null);
 
+  // Cor da barbearia (app personalizado): vale só nesta página e volta ao padrão ao sair.
+  useEffect(() => {
+    const a = page?.branding?.accent;
+    if (!a || a === "amber") return;
+    document.documentElement.dataset.accent = a;
+    return () => { delete document.documentElement.dataset.accent; };
+  }, [page?.branding?.accent]);
   useEffect(() => { api<UnitPage>(`/public/units/${slug}`).then(setPage).catch((e) => setLoadErr(errMsg(e))); }, [slug]);
   useEffect(() => { if (!name && auth.me?.user.name) setName(auth.me.user.name); if (!email && auth.me?.user.email) setEmail(auth.me.user.email); }, [auth.me, name, email]);
   useEffect(() => { setSlot(""); }, [proId, svcIds]);
@@ -102,6 +110,7 @@ export function PublicBooking() {
           <BarberPole height={84} />
           <div className="min-w-0 flex-1 space-y-1">
             <p className="text-xs uppercase tracking-widest text-amber">{page.unit.organizationName}</p>
+            {page.branding?.tagline && <p className="text-sm text-cream/90">{page.branding.tagline}</p>}
             <h1 className="text-2xl font-extrabold leading-tight">{u.name}</h1>
             {u.address && <p className="flex items-start gap-1.5 text-sm text-mute"><MapPin size={15} className="mt-0.5 shrink-0" />{u.address}</p>}
             <div className="flex flex-wrap gap-2 pt-2">
@@ -147,7 +156,7 @@ export function PublicBooking() {
             return (
               <label key={s.id} className={`glass flex min-h-16 cursor-pointer items-center gap-3 !rounded-2xl p-3 transition ${on ? "!border-amber ring-1 ring-amber/60" : ""}`}>
                 <Ico icon={iconFor(s.name)} tone={toneFor(s.name)} size={42} />
-                <span className="min-w-0 flex-1"><span className="block font-semibold">{s.name}</span><span className="flex items-center gap-1 text-xs text-mute"><Clock size={12} />{s.durationMin} min</span>{s.description && <span className="line-clamp-1 text-xs text-mute">{s.description}</span>}</span>
+                <span className="min-w-0 flex-1"><span className="flex items-center gap-1.5 font-semibold">{s.name}{s.featured && <span className="rounded-full bg-gradient-to-b from-[var(--a1)] to-[var(--a2)] px-2 py-0.5 text-[0.62rem] font-bold uppercase tracking-wide text-ink">Em alta</span>}</span><span className="flex items-center gap-1 text-xs text-mute"><Clock size={12} />{s.durationMin} min</span>{s.description && <span className="line-clamp-1 text-xs text-mute">{s.description}</span>}</span>
                 <span className="text-right"><span className="block font-bold">{formatBRL(s.priceCents)}</span></span>
                 <input type="checkbox" checked={on} onChange={() => setSvcIds(on ? svcIds.filter((x) => x !== s.id) : svcIds.length < 5 ? [...svcIds, s.id] : svcIds)} className="size-5" aria-label={`Selecionar ${s.name}`} />
               </label>

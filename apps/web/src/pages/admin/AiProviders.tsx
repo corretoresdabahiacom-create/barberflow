@@ -127,7 +127,7 @@ export function AiProviders({ onChange }: { onChange: () => void }) {
         <Field label="Chave de API" hint="Fica cifrada no servidor e nunca é mostrada de novo."><Input type="password" autoComplete="off" autoCapitalize="none" spellCheck={false} value={f.apiKey} onChange={(e) => setF({ ...f, apiKey: e.target.value })} /></Field>
         <Button type="submit" className="w-full" disabled={busy || !canAdd}>Adicionar</Button>
       </form>
-      <p className="text-xs text-mute">Cada chamada pode demorar até 15 s por provedor; o conjunto para de tentar após cerca de 55 s. Planos grátis de alguns provedores podem usar o texto enviado para melhorar produtos deles.</p>
+      <p className="text-xs text-mute">Cada chamada pode demorar até 15 s por provedor; o conjunto desiste após cerca de 55 s no total. Planos grátis de alguns provedores podem usar o texto enviado para melhorar produtos deles.</p>
     </Card>
   );
 }

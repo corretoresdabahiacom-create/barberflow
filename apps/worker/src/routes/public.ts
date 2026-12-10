@@ -45,7 +45,7 @@ publicRoutes.get("/units/:slug", async (c) => {
 
   const { results } = await c.env.DB.prepare(
     `SELECT p.id AS professional_id, p.name AS professional_name, p.bio,
-            s.id AS service_id, s.name AS service_name, s.description, s.category,
+            s.id AS service_id, s.name AS service_name, s.description, s.category, s.featured,
             COALESCE(ps.price_cents, s.price_cents) AS price_cents,
             COALESCE(ps.duration_min, s.duration_min) AS duration_min
        FROM professionals p
@@ -58,7 +58,7 @@ publicRoutes.get("/units/:slug", async (c) => {
     .bind(unit.id, unit.organization_id)
     .all<{
       professional_id: string; professional_name: string; bio: string | null; service_id: string; service_name: string;
-      description: string | null; category: string | null; price_cents: number; duration_min: number;
+      description: string | null; category: string | null; featured: number; price_cents: number; duration_min: number;
     }>();
 
   const pros = new Map<string, { id: string; name: string; bio: string | null; services: object[] }>();
@@ -70,12 +70,14 @@ publicRoutes.get("/units/:slug", async (c) => {
     }
     p.services.push({
       id: r.service_id, name: r.service_name, description: r.description, category: r.category,
-      priceCents: r.price_cents, durationMin: r.duration_min,
+      priceCents: r.price_cents, durationMin: r.duration_min, featured: r.featured === 1,
     });
   }
   const org = await c.env.DB.prepare("SELECT name FROM organizations WHERE id = ?").bind(unit.organization_id).first<{ name: string }>();
 
+  const brand = await c.env.DB.prepare("SELECT accent, tagline FROM org_branding WHERE organization_id = ?").bind(unit.organization_id).first<{ accent: string; tagline: string | null }>();
   return c.json({
+    branding: { accent: brand?.accent ?? "amber", tagline: brand?.tagline ?? null },
     unit: {
       slug: unit.slug, name: unit.name, organizationName: org?.name ?? unit.name,
       address: unit.address,

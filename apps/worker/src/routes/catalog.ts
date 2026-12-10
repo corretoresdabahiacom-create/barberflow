@@ -33,7 +33,7 @@ const serviceBody = z
 catalogRoutes.get("/services", async (c) => {
   requirePerm(c.get("org"), "catalog.read");
   const { results } = await c.env.DB.prepare(
-    `SELECT id, name, description, category, price_cents, duration_min, buffer_min, status
+    `SELECT id, name, description, category, price_cents, duration_min, buffer_min, status, featured
        FROM services WHERE organization_id = ? ORDER BY status, name`,
   )
     .bind(c.get("org").id)
@@ -60,10 +60,11 @@ catalogRoutes.post("/services", async (c) => {
 catalogRoutes.patch("/services/:id", async (c) => {
   const org = c.get("org");
   requireOrgWideCatalog(org);
-  const b = await parseBody(c, serviceBody.partial().extend({ status: z.enum(["active", "inactive"]).optional() }).strict());
+  const b = await parseBody(c, serviceBody.partial().extend({ status: z.enum(["active", "inactive"]).optional(), featured: z.boolean().optional() }).strict());
   const cols: Record<string, string | number | null | undefined> = {
     name: b.name, description: b.description, category: b.category, price_cents: b.priceCents,
     duration_min: b.durationMin, buffer_min: b.bufferMin, status: b.status,
+    featured: b.featured === undefined ? undefined : b.featured ? 1 : 0,
   };
   const entries = Object.entries(cols).filter(([, v]) => v !== undefined) as [string, string | number | null][];
   if (entries.length === 0) throw new HttpError(400, "validation_error", "Nada para atualizar");
@@ -174,7 +175,7 @@ catalogRoutes.patch("/professionals/:id", async (c) => {
   const org = c.get("org");
   const { pro, unitIds } = await loadPro(c.env.DB, org.id, c.req.param("id"));
   if (!canWritePro(org, unitIds)) throw forbidden();
-  const b = await parseBody(c, proBody.partial().extend({ status: z.enum(["active", "inactive"]).optional() }).strict());
+  const b = await parseBody(c, proBody.partial().extend({ status: z.enum(["active", "inactive"]).optional(), featured: z.boolean().optional() }).strict());
   const stmts: D1PreparedStatement[] = [];
   const now = isoNow(c.get("deps").now());
 

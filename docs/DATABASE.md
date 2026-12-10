@@ -32,3 +32,6 @@ Arquivos numerados em `apps/worker/migrations/`. Local: `pnpm --filter @naregua/
 
 ### Migração 0006 (Monte seu visual)
 `ai_settings.style_enabled` (0/1, padrão 0) e novo valor `style_advice` no CHECK de `ai_usage.feature` (tabela recriada).
+
+### Migração 0007 (personalização e clube)
+`org_branding` (cor e frase por organização), `services.featured` (selo "Em alta"), `club_plans`, `club_members` (um assinante não cancelado por cliente), `club_charges` (cobranças com vencimento; `paid_at` nulo = em aberto). Todas filtradas por `organization_id`.

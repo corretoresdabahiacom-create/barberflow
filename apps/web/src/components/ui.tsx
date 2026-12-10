@@ -3,7 +3,7 @@ import { useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type Rea
 
 export function Button({ variant = "primary", className = "", ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "ghost" | "danger" }) {
   const v = {
-    primary: "bg-gradient-to-b from-[#ffd166] to-[#e8a23a] text-ink font-semibold shadow-[0_6px_20px_-6px_rgba(242,177,52,0.6)] hover:brightness-105",
+    primary: "bg-gradient-to-b from-[var(--a1)] to-[var(--a2)] text-ink font-semibold shadow-[0_6px_20px_-6px_rgba(242,177,52,0.6)] hover:brightness-105",
     ghost: "bg-white/10 text-cream hover:bg-white/15 border border-white/10 backdrop-blur",
     danger: "bg-bad/90 text-ink hover:bg-bad font-semibold",
   }[variant];
@@ -24,8 +24,8 @@ export const Input = (p: InputHTMLAttributes<HTMLInputElement>) => <input {...p}
 export const Select = (p: SelectHTMLAttributes<HTMLSelectElement>) => <select {...p} className={`${field} ${p.className ?? ""}`} />;
 export const Textarea = (p: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea {...p} className={`${field} ${p.className ?? ""}`} />;
 
-export const Card = ({ children, className = "" }: { children: ReactNode; className?: string }) => (
-  <div className={`glass p-4 ${className}`}>{children}</div>
+export const Card = ({ children, className = "", style }: { children: ReactNode; className?: string; style?: React.CSSProperties }) => (
+  <div className={`glass p-4 ${className}`} style={style}>{children}</div>
 );
 
 export function Notice({ kind = "info", children }: { kind?: "info" | "error" | "ok" | "warn"; children: ReactNode }) {

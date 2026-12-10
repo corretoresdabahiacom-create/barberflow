@@ -19,6 +19,9 @@ import { chatRoutes } from "./chat";
 import { marketingRoutes } from "./marketing";
 import { aiRoutes } from "./ai";
 import { networkRoutes } from "./network";
+import { brandingRoutes } from "./branding";
+import { indicatorRoutes } from "./indicators";
+import { clubRoutes } from "./club";
 import { assertWithinLimit, effectivePlan, planUsage } from "../domain/plans";
 
 export const orgRoutes = new Hono<AppEnv>();
@@ -324,6 +327,9 @@ scoped.route("/", chatRoutes);
 scoped.route("/", marketingRoutes);
 scoped.route("/", aiRoutes);
 scoped.route("/", networkRoutes);
+scoped.route("/", brandingRoutes);
+scoped.route("/", indicatorRoutes);
+scoped.route("/", clubRoutes);
 
 // Plano em vigor + uso atual (para o painel e para explicar bloqueios por limite).
 scoped.get("/plan", async (c) => {
