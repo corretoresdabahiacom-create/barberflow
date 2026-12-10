@@ -1,21 +1,41 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { formatBRL } from "@naregua/shared";
-import { Badge, Button, Card, Field, Input, Notice, Select, Spinner, useAsync } from "../../components/ui";
+import { Banknote, CalendarClock, CalendarDays, Check, Columns3, List, MessageCircle, Plus, Users } from "lucide-react";
+import { Avatar, Ico } from "../../components/Ico";
+import { Modal } from "../../components/Modal";
+import { SlotPicker } from "../../components/SlotPicker";
+import { waLink } from "../../lib/share";
+import { Badge, Button, Card, Field, Input, Notice, Select, Spinner, Textarea, useAsync } from "../../components/ui";
 import { api, errMsg, newIdemKey } from "../../lib/api";
-import { addDaysStr, dayRangeUtc, fmtTime, todayIn } from "../../lib/dates";
+import { addDaysStr, dayRangeUtc, fmtDateTime, fmtTime, todayIn } from "../../lib/dates";
 import { orgPath, useAdmin } from "./ctx";
 
 interface Appt { id: string; unit_id: string; professional_id: string; professional_name: string; customer_name: string; customer_phone: string | null; starts_at: string; ends_at: string; status: string; source: string; total_cents: number; duration_min: number }
 
+interface Pro { id: string; name: string; status: string; unitIds: string[] }
+interface Svc { id: string; name: string; price_cents: number; duration_min: number; status: string }
+
+const TEMPLATES: [string, (n: string, when: string, shop: string) => string][] = [
+  ["Confirmar", (n, w, s) => `Olá, ${n}! Seu horário na ${s} está confirmado para ${w}. Até lá! ✂️`],
+  ["Lembrete", (n, w, s) => `Oi, ${n}! Lembrando do seu horário na ${s}: ${w}. Se precisar remarcar, é só avisar.`],
+  ["Atraso", (n, _w, s) => `Oi, ${n}! Aqui é da ${s}. Estamos com um pequeno atraso, em instantes te atendemos. Obrigado pela compreensão!`],
+  ["Pós-atendimento", (n, _w, s) => `Valeu pela visita, ${n}! Esperamos que tenha curtido o resultado. Quer já deixar o próximo horário marcado na ${s}?`],
+];
+
 export function Agenda() {
-  const { orgId, units, can } = useAdmin();
+  const { orgId, orgName, units, can } = useAdmin();
   const [unitId, setUnitId] = useState(units[0]?.id ?? "");
   const unit = units.find((u) => u.id === unitId) ?? units[0];
   const tz = unit?.timezone ?? "America/Sao_Paulo";
   const [date, setDate] = useState(todayIn(tz));
   const [list, setList] = useState<Appt[] | null>(null);
+  const [pros, setPros] = useState<Pro[]>([]);
+  const [filter, setFilter] = useState("");
+  const [view, setView] = useState<"lista" | "equipe">("equipe");
   const [showNew, setShowNew] = useState(false);
   const [payFor, setPayFor] = useState<Appt | null>(null);
+  const [moveFor, setMoveFor] = useState<Appt | null>(null);
+  const [msgFor, setMsgFor] = useState<Appt | null>(null);
   const { busy, error, run, setError } = useAsync();
 
   const load = useCallback(async () => {
@@ -28,55 +48,141 @@ export function Agenda() {
     } catch (e) { setList([]); setError(errMsg(e)); }
   }, [orgId, unit, date, tz, setError]);
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (!can("catalog.read")) return;
+    api<{ professionals: Pro[] }>(orgPath(orgId, "/professionals"), { auth: true }).then((r) => setPros(r.professionals.filter((p) => p.status === "active" && (!unit || p.unitIds.includes(unit.id))))).catch(() => setPros([]));
+  }, [orgId, unit, can]);
 
   const act = (id: string, action: string, body: unknown = {}) => run(async () => { await api(orgPath(orgId, `/appointments/${id}/${action}`), { method: "POST", body, auth: true }); await load(); });
   const day = useMemo(() => new Date(`${date}T12:00:00Z`).toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long", timeZone: "UTC" }), [date]);
+  const live = (list ?? []).filter((a) => a.status !== "cancelled");
+  const shown = (list ?? []).filter((a) => !filter || a.professional_id === filter);
+  const cols = useMemo(() => {
+    const m = new Map<string, { id: string; name: string; items: Appt[] }>();
+    for (const p of pros) if (!filter || p.id === filter) m.set(p.id, { id: p.id, name: p.name, items: [] });
+    for (const a of shown) { if (!m.has(a.professional_id)) m.set(a.professional_id, { id: a.professional_id, name: a.professional_name, items: [] }); m.get(a.professional_id)!.items.push(a); }
+    return [...m.values()];
+  }, [pros, shown, filter]);
+  const money = live.filter((a) => a.status !== "no_show").reduce((t, a) => t + a.total_cents, 0);
+  const strip = Array.from({ length: 7 }, (_, i) => addDaysStr(date, i - 1));
+
+  const card = (a: Appt, showPro: boolean) => {
+    return (
+      <Card key={a.id} className={`space-y-2 !rounded-3xl !p-3 ${a.status === "cancelled" ? "opacity-55" : ""}`}>
+        <div className="flex items-center gap-3">
+          <Avatar name={a.customer_name} size={40} />
+          <div className="min-w-0 flex-1"><div className="truncate font-semibold">{a.customer_name}</div><div className="text-xs text-mute">{showPro ? `${a.professional_name} · ` : ""}{formatBRL(a.total_cents)} · {a.source === "public" ? "link" : a.source === "portal" ? "app" : "painel"}</div></div>
+          <div className="text-right"><div className="font-bold tabular-nums">{fmtTime(a.starts_at, tz)}</div><Badge status={a.status} /></div>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {a.status === "pending" && <Button disabled={busy} className="!min-h-9 !px-3" onClick={() => act(a.id, "confirm")}><Check size={14} className="mr-1 inline" />Confirmar</Button>}
+          {a.status === "confirmed" && <Button disabled={busy} className="!min-h-9 !px-3" onClick={() => act(a.id, "complete")}><Check size={14} className="mr-1 inline" />Concluir</Button>}
+          {(a.status === "confirmed" || a.status === "completed") && can("payment.create") && <Button variant="ghost" className="!min-h-9 !px-3" onClick={() => setPayFor(a)}><Banknote size={14} className="mr-1 inline" />Receber</Button>}
+          {(a.status === "pending" || a.status === "confirmed") && can("agenda.write") && <Button variant="ghost" className="!min-h-9 !px-3" onClick={() => setMoveFor(a)}><CalendarClock size={14} className="mr-1 inline" />Remarcar</Button>}
+          {a.customer_phone && <Button variant="ghost" className="!min-h-9 !px-3" onClick={() => setMsgFor(a)}><MessageCircle size={14} className="mr-1 inline" />Mensagem</Button>}
+          {a.status === "confirmed" && <Button variant="ghost" className="!min-h-9 !px-3" disabled={busy} onClick={() => act(a.id, "no-show")}>Faltou</Button>}
+          {(a.status === "pending" || a.status === "confirmed") && <Button variant="danger" className="!min-h-9 !px-3" disabled={busy} onClick={() => confirm("Cancelar este agendamento?") && act(a.id, "cancel", {})}>Cancelar</Button>}
+        </div>
+      </Card>
+    );
+  };
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        {units.length > 1 && <Select aria-label="Unidade" value={unit?.id} onChange={(e) => setUnitId(e.target.value)} className="max-w-48">{units.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</Select>}
-        <Button variant="ghost" aria-label="Dia anterior" onClick={() => setDate(addDaysStr(date, -1))}>‹</Button>
-        <Input type="date" aria-label="Data" value={date} onChange={(e) => setDate(e.target.value)} className="max-w-44" />
-        <Button variant="ghost" aria-label="Próximo dia" onClick={() => setDate(addDaysStr(date, 1))}>›</Button>
-        <Button variant="ghost" onClick={() => setDate(todayIn(tz))}>Hoje</Button>
-        {can("agenda.write") && <Button className="ml-auto" onClick={() => setShowNew(true)}>Novo</Button>}
+        <h1 className="mr-auto text-2xl font-extrabold capitalize">{day}</h1>
+        {units.length > 1 && <Select aria-label="Unidade" value={unit?.id} onChange={(e) => setUnitId(e.target.value)} className="max-w-44">{units.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</Select>}
+        {can("agenda.write") && <Button onClick={() => setShowNew(true)}><Plus size={16} className="mr-1 inline" />Novo</Button>}
       </div>
-      <h2 className="text-lg font-semibold capitalize">{day}</h2>
-      {error && <Notice kind="error">{error}</Notice>}
-      {list === null ? <Spinner /> : list.length === 0 ? <Notice>Nenhum agendamento neste dia.</Notice> : (
-        <ul className="space-y-2">
-          {list.map((a) => (
-            <li key={a.id}><Card className="space-y-2">
-              <div className="flex items-center justify-between gap-2"><span className="text-lg font-semibold">{fmtTime(a.starts_at, tz)}–{fmtTime(a.ends_at, tz)}</span><Badge status={a.status} /></div>
-              <p className="text-sm">{a.customer_name}{a.customer_phone ? ` · ${a.customer_phone}` : ""}</p>
-              <p className="text-xs text-mute">{a.professional_name} · {formatBRL(a.total_cents)} · {a.source === "public" ? "página pública" : a.source === "portal" ? "app" : "painel"}</p>
-              <div className="flex flex-wrap gap-2">
-                {a.status === "pending" && <Button disabled={busy} onClick={() => act(a.id, "confirm")}>Confirmar</Button>}
-                {a.status === "confirmed" && <Button disabled={busy} onClick={() => act(a.id, "complete")}>Concluir</Button>}
-                {a.status === "confirmed" && <Button variant="ghost" disabled={busy} onClick={() => act(a.id, "no-show")}>Faltou</Button>}
-                {(a.status === "confirmed" || a.status === "completed") && can("payment.create") && <Button variant="ghost" onClick={() => setPayFor(a)}>Receber</Button>}
-                {(a.status === "pending" || a.status === "confirmed") && <Button variant="danger" disabled={busy} onClick={() => confirm("Cancelar este agendamento?") && act(a.id, "cancel", {})}>Cancelar</Button>}
-              </div>
-            </Card></li>
+
+      <div className="hscroll" role="group" aria-label="Dias">
+        <button className="dayc" onClick={() => setDate(todayIn(tz))} aria-pressed={date === todayIn(tz)}><span className="text-[0.68rem] uppercase opacity-75">ir p/</span><span className="font-bold">Hoje</span></button>
+        {strip.map((d) => { const dt = new Date(`${d}T12:00:00Z`); return (
+          <button key={d} className="dayc" aria-pressed={d === date} onClick={() => setDate(d)}>
+            <span className="text-[0.68rem] uppercase opacity-75">{dt.toLocaleDateString("pt-BR", { weekday: "short", timeZone: "UTC" }).replace(".", "")}</span><span className="text-xl font-bold leading-none">{dt.getUTCDate()}</span>
+          </button>); })}
+        <Input type="date" aria-label="Data" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="!w-40 flex-none" />
+      </div>
+
+      <div className="grid grid-cols-3 gap-2">
+        <Stat icon={CalendarDays} tone="blue" label="Agendados" value={String(live.length)} />
+        <Stat icon={Banknote} tone="green" label="Previsto" value={formatBRL(money)} />
+        <Stat icon={Users} tone="violet" label="Barbeiros" value={String(cols.filter((c) => c.items.some((i) => i.status !== "cancelled")).length)} />
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="hscroll flex-1">
+          <button className={`chip ${!filter ? "!border-amber !bg-amber/20 !text-amber" : ""}`} onClick={() => setFilter("")}>Todos</button>
+          {(pros.length ? pros.map((p) => [p.id, p.name] as const) : [...new Map((list ?? []).map((a) => [a.professional_id, a.professional_name])).entries()]).map(([id, n]) => (
+            <button key={id} className={`chip ${filter === id ? "!border-amber !bg-amber/20 !text-amber" : ""}`} onClick={() => setFilter(filter === id ? "" : id)}>{n}<span className="opacity-60">· {live.filter((a) => a.professional_id === id).length}</span></button>
           ))}
-        </ul>
+        </div>
+        <div className="flex gap-1" role="group" aria-label="Modo de exibição">
+          <button className={`pill grid size-10 place-items-center ${view === "equipe" ? "pill-on" : ""}`} aria-label="Por barbeiro" aria-pressed={view === "equipe"} onClick={() => setView("equipe")}><Columns3 size={17} /></button>
+          <button className={`pill grid size-10 place-items-center ${view === "lista" ? "pill-on" : ""}`} aria-label="Lista" aria-pressed={view === "lista"} onClick={() => setView("lista")}><List size={17} /></button>
+        </div>
+      </div>
+
+      {error && <Notice kind="error">{error}</Notice>}
+      {list === null ? <Spinner /> : shown.length === 0 && cols.every((c) => c.items.length === 0) && view === "lista" ? <Notice>Nenhum agendamento neste dia.</Notice> : view === "lista" ? (
+        <ul className="space-y-2">{shown.map((a) => <li key={a.id}>{card(a, true)}</li>)}</ul>
+      ) : (
+        <div className="hscroll !items-start lg:grid lg:grid-cols-[repeat(auto-fit,minmax(18rem,1fr))] lg:overflow-visible">
+          {cols.length === 0 && <Notice>Nenhum barbeiro ou agendamento neste dia.</Notice>}
+          {cols.map((c) => (
+            <section key={c.id} className="w-[19rem] space-y-2 lg:w-auto" aria-label={`Agenda de ${c.name}`}>
+              <div className="glass flex items-center gap-2 !rounded-2xl !p-2.5"><Avatar name={c.name} size={34} /><div className="min-w-0 flex-1"><div className="truncate text-sm font-bold">{c.name}</div><div className="text-xs text-mute">{c.items.filter((i) => i.status !== "cancelled").length} horário(s) · {formatBRL(c.items.filter((i) => !["cancelled", "no_show"].includes(i.status)).reduce((t, i) => t + i.total_cents, 0))}</div></div></div>
+              {c.items.length === 0 ? <p className="rounded-2xl border border-dashed border-white/15 p-4 text-center text-xs text-mute">Agenda livre</p> : c.items.map((a) => card(a, false))}
+            </section>
+          ))}
+        </div>
       )}
+
       {showNew && unit && <NewAppointment unitId={unit.id} tz={tz} date={date} onClose={() => setShowNew(false)} onDone={() => { setShowNew(false); void load(); }} />}
       {payFor && <Pay appt={payFor} onClose={() => setPayFor(null)} onDone={() => { setPayFor(null); void load(); }} />}
+      {moveFor && unit && <Move appt={moveFor} unitSlug={unit.slug} tz={tz} pros={pros} onClose={() => setMoveFor(null)} onDone={() => { setMoveFor(null); void load(); }} />}
+      {msgFor && <Msg appt={msgFor} tz={tz} shop={orgName} onClose={() => setMsgFor(null)} />}
     </div>
   );
 }
 
-function Modal({ title, children, onClose }: { title: string; children: React.ReactNode; onClose: () => void }) {
-  useEffect(() => { const h = (e: KeyboardEvent) => e.key === "Escape" && onClose(); window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h); }, [onClose]);
+function Stat({ icon, tone, label, value }: { icon: typeof Users; tone: "blue" | "green" | "violet"; label: string; value: string }) {
+  return <div className="glass flex items-center gap-2 !rounded-2xl !p-2.5"><Ico icon={icon} tone={tone} size={36} /><div className="min-w-0"><div className="truncate text-sm font-bold">{value}</div><div className="text-[0.7rem] text-mute">{label}</div></div></div>;
+}
+
+/** Mensagem rápida ao cliente por WhatsApp (modelos editáveis; o app só abre o WhatsApp, não envia por conta própria). */
+function Msg({ appt, tz, shop, onClose }: { appt: Appt; tz: string; shop: string; onClose: () => void }) {
+  const first = appt.customer_name.split(" ")[0] ?? "";
+  const when = fmtDateTime(appt.starts_at, tz);
+  const [text, setText] = useState(TEMPLATES[0]![1](first, when, shop));
+  const link = waLink(appt.customer_phone, text);
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/60 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label={title}>
-      <div className="max-h-[90vh] w-full max-w-md space-y-3 overflow-y-auto rounded-2xl border border-line bg-coal p-4">
-        <div className="flex items-center justify-between"><h2 className="font-semibold">{title}</h2><button onClick={onClose} aria-label="Fechar" className="min-h-11 min-w-11 text-xl">×</button></div>
-        {children}
-      </div>
-    </div>
+    <Modal title={`Mensagem para ${first}`} onClose={onClose}>
+      <div className="hscroll">{TEMPLATES.map(([n, f]) => <button key={n} className="chip" onClick={() => setText(f(first, when, shop))}>{n}</button>)}</div>
+      <Textarea rows={5} value={text} onChange={(e) => setText(e.target.value)} aria-label="Mensagem" />
+      {link ? <a href={link} target="_blank" rel="noreferrer"><Button className="w-full"><MessageCircle size={16} className="mr-1 inline" />Abrir no WhatsApp</Button></a> : <Notice kind="warn">Telefone inválido para WhatsApp.</Notice>}
+      <p className="text-xs text-mute">O WhatsApp abre com o texto pronto; você confirma o envio. Para conversar dentro do app, use a aba Conversas.</p>
+    </Modal>
+  );
+}
+
+function Move({ appt, unitSlug, tz, pros, onClose, onDone }: { appt: Appt; unitSlug: string; tz: string; pros: Pro[]; onClose: () => void; onDone: () => void }) {
+  const { orgId, can } = useAdmin();
+  const [ids, setIds] = useState<string[] | null>(null);
+  const [proId, setProId] = useState(appt.professional_id);
+  const [slot, setSlot] = useState("");
+  const { busy, error, run, setError } = useAsync();
+  useEffect(() => {
+    api<{ items: { service_id: string }[] }>(orgPath(orgId, `/appointments/${appt.id}`), { auth: true }).then((r) => setIds(r.items.map((i) => i.service_id))).catch((e) => { setIds([]); setError(errMsg(e)); });
+  }, [orgId, appt.id, setError]);
+  return (
+    <Modal title={`Remarcar — ${appt.customer_name}`} onClose={onClose}>
+      <p className="text-sm text-mute">Atual: {fmtDateTime(appt.starts_at, tz)} com {appt.professional_name}. O cliente é avisado da mudança.</p>
+      {can("agenda.write") && pros.length > 1 && <Field label="Profissional"><Select value={proId} onChange={(e) => { setProId(e.target.value); setSlot(""); }}>{pros.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select></Field>}
+      {ids === null ? <Spinner /> : ids.length === 0 ? null : <SlotPicker slug={unitSlug} professionalId={proId} serviceIds={ids} tz={tz} maxDaysAhead={60} value={slot} onChange={setSlot} />}
+      {error && <Notice kind="error">{error}</Notice>}
+      <Button className="w-full" disabled={!slot || busy} onClick={async () => { const r = await run(() => api(orgPath(orgId, `/appointments/${appt.id}/reschedule`), { method: "POST", auth: true, body: { startsAt: slot, ...(proId !== appt.professional_id ? { professionalId: proId } : {}) } })); if (r) onDone(); }}>{slot ? `Remarcar para ${fmtDateTime(slot, tz)}` : "Escolha o novo horário"}</Button>
+    </Modal>
   );
 }
 
@@ -107,9 +213,6 @@ function Pay({ appt, onClose, onDone }: { appt: Appt; onClose: () => void; onDon
     </Modal>
   );
 }
-
-interface Pro { id: string; name: string; status: string; unitIds: string[] }
-interface Svc { id: string; name: string; price_cents: number; duration_min: number; status: string }
 
 function NewAppointment({ unitId, tz, date, onClose, onDone }: { unitId: string; tz: string; date: string; onClose: () => void; onDone: () => void }) {
   const { orgId, units } = useAdmin();

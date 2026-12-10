@@ -118,8 +118,10 @@ meRoutes.get("/appointments", async (c) => {
   const { results } = await c.env.DB.prepare(
     `SELECT a.id, a.organization_id, a.starts_at, a.ends_at, a.status, a.total_cents,
             o.name AS organization_name, u.name AS unit_name, u.slug AS unit_slug, u.cancel_window_min,
-            p.name AS professional_name,
-            (SELECT group_concat(i.name, ', ') FROM appointment_items i WHERE i.organization_id = a.organization_id AND i.appointment_id = a.id) AS services
+            u.address AS unit_address, u.phone AS unit_phone, u.timezone AS unit_timezone,
+            a.professional_id, p.name AS professional_name,
+            (SELECT group_concat(i.name, ', ') FROM appointment_items i WHERE i.organization_id = a.organization_id AND i.appointment_id = a.id) AS services,
+            (SELECT group_concat(i.service_id, ',') FROM appointment_items i WHERE i.organization_id = a.organization_id AND i.appointment_id = a.id AND i.service_id IS NOT NULL) AS service_ids
        FROM customer_accounts ca
        JOIN appointments a ON a.organization_id = ca.organization_id AND a.customer_id = ca.customer_id
        JOIN organizations o ON o.id = a.organization_id

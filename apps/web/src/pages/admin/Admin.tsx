@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { NavLink, Navigate, Route, Routes, Link } from "react-router-dom";
+import { NavLink, Navigate, Route, Routes, Link, useLocation } from "react-router-dom";
+import { Banknote, BarChart3, Bell, Boxes, Brain, CalendarDays, Contact, Home as HomeIcon, KeyRound, LayoutDashboard, LogOut, Megaphone, Menu, MessageCircle, Network, Package, Scissors, Settings as Cog, Sparkles, User, UserCog, Users, Wallet, Workflow, type LucideIcon } from "lucide-react";
+import { Ico, type Tone } from "../../components/Ico";
+import { Modal } from "../../components/Modal";
 import { Button, Card, Field, Input, Logo, Notice, Spinner, useAsync } from "../../components/ui";
 import { api, errMsg } from "../../lib/api";
 import { fmtDateTime } from "../../lib/dates";
@@ -18,6 +21,37 @@ import { Finance } from "./Finance";
 import { Customers, Team } from "./People";
 import { Stock } from "./Stock";
 import { Reports, Settings } from "./Settings";
+
+interface NavItem { to: string; label: string; short?: string; icon: LucideIcon; tone: Tone; perm?: string }
+const NAV: [string, NavItem[]][] = [
+  ["Principal", [
+    { to: "inicio", label: "Início", icon: LayoutDashboard, tone: "amber" },
+    { to: "agenda", label: "Agenda", icon: CalendarDays, tone: "blue" },
+    { to: "conversas", label: "Conversas", short: "Chat", icon: MessageCircle, tone: "green", perm: "chat.read" },
+    { to: "clientes", label: "Clientes", icon: Contact, tone: "violet", perm: "customer.read" },
+  ]],
+  ["Gestão", [
+    { to: "profissionais", label: "Equipe de trabalho", icon: Scissors, tone: "amber", perm: "catalog.read" },
+    { to: "servicos", label: "Serviços", icon: Sparkles, tone: "teal", perm: "catalog.read" },
+    { to: "acessos", label: "Acessos", icon: KeyRound, tone: "slate", perm: "user.manage" },
+    { to: "estoque", label: "Estoque", icon: Package, tone: "blue", perm: "stock.read" },
+  ]],
+  ["Dinheiro", [
+    { to: "financeiro", label: "Financeiro", icon: Wallet, tone: "green", perm: "finance.read" },
+    { to: "relatorios", label: "Relatórios", icon: BarChart3, tone: "violet", perm: "report.read" },
+  ]],
+  ["Crescer", [
+    { to: "campanhas", label: "Campanhas", icon: Megaphone, tone: "red", perm: "marketing.manage" },
+    { to: "automacao", label: "Automação", icon: Workflow, tone: "teal", perm: "org.manage" },
+    { to: "ia", label: "IA", icon: Brain, tone: "violet", perm: "ai.use" },
+    { to: "rede", label: "Rede", icon: Network, tone: "blue", perm: "org.manage" },
+  ]],
+  ["Conta", [
+    { to: "plano", label: "Plano", icon: Banknote, tone: "amber", perm: "org.manage" },
+    { to: "avisos", label: "Avisos", icon: Bell, tone: "red" },
+    { to: "ajustes", label: "Ajustes", icon: Cog, tone: "slate", perm: "agenda.read" },
+  ]],
+];
 
 const ORG_KEY = "naregua.org";
 const safeGet = () => { try { return localStorage.getItem(ORG_KEY); } catch { return null; } };
@@ -68,6 +102,8 @@ function Panel({ orgs }: { orgs: [string, string][] }) {
   const [perms, setPerms] = useState<Set<string> | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const orgName = orgs.find(([id]) => id === orgId)?.[1] ?? "";
+  const loc = useLocation();
+  const [moreOpen, setMoreOpen] = useState(false);
 
   const reloadUnits = useCallback(async () => {
     try {
@@ -78,27 +114,42 @@ function Panel({ orgs }: { orgs: [string, string][] }) {
   useEffect(() => { setUnits(null); setPerms(null); void reloadUnits(); }, [reloadUnits]);
 
   const ctx = useMemo(() => units && perms ? { orgId, orgName, units, perms, can: (p: string) => perms.has(p), reloadUnits } : null, [orgId, orgName, units, perms, reloadUnits]);
-  const tabs: [string, string, string?][] = [["inicio", "Início"], ["agenda", "Agenda"], ["profissionais", "Equipe de trabalho", "catalog.read"], ["servicos", "Serviços", "catalog.read"], ["clientes", "Clientes", "customer.read"], ["acessos", "Acessos", "user.manage"], ["relatorios", "Relatórios", "report.read"], ["financeiro", "Financeiro", "finance.read"], ["estoque", "Estoque", "stock.read"], ["conversas", "Conversas", "chat.read"], ["campanhas", "Campanhas", "marketing.manage"], ["automacao", "Automação", "org.manage"], ["ia", "IA", "ai.use"], ["rede", "Rede", "org.manage"], ["plano", "Plano", "org.manage"], ["avisos", "Avisos"], ["ajustes", "Ajustes", "agenda.read"]];
+  const visible = (p?: string) => !p || perms?.has(p) || (p === "agenda.read" && (perms?.has("agenda.read_own") || perms?.has("agenda.read")));
+  const groups = NAV.map(([g, items]) => [g, items.filter((i) => visible(i.perm))] as const).filter(([, items]) => items.length > 0);
+  const main = ["inicio", "agenda", "conversas", "clientes"];
+  const flat = groups.flatMap(([, items]) => items);
+  const bottom = main.map((k) => flat.find((i) => i.to === k)).filter((i): i is NavItem => !!i);
+  const more = flat.filter((i) => !main.includes(i.to));
+  const moreOn = more.some((i) => loc.pathname.startsWith(`/app/${i.to}`));
+
+  const orgPicker = orgs.length > 1
+    ? <select aria-label="Organização" className="min-h-10 w-full rounded-xl border border-white/10 bg-white/10 px-2 text-sm" value={orgId} onChange={(e) => { setOrgId(e.target.value); safeSet(e.target.value); }}>{orgs.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select>
+    : <span className="block truncate text-sm font-semibold">{orgName}</span>;
 
   return (
-    <div className="mx-auto max-w-3xl px-4 pb-24 pt-[max(1rem,env(safe-area-inset-top))]">
-      <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <Link to="/"><Logo /></Link>
-        <div className="flex items-center gap-2 text-sm">
-          {orgs.length > 1 ? <select aria-label="Organização" className="min-h-11 rounded-xl border border-white/10 bg-white/10 px-2" value={orgId} onChange={(e) => { setOrgId(e.target.value); safeSet(e.target.value); }}>{orgs.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select> : <span className="text-mute">{orgName}</span>}
-          <Link to="/c" className="text-mute underline">Cliente</Link>
-          <button className="min-h-11 text-mute underline" onClick={() => auth.signOut()}>Sair</button>
-        </div>
-      </header>
-      {!auth.me?.user.emailVerified && <div className="mb-3"><Notice kind="warn">Seu e-mail ainda não foi confirmado. <button className="underline" onClick={() => auth.reloadUser()}>Já confirmei</button></Notice></div>}
-      {err && <Notice kind="error">{err}</Notice>}
-      {!ctx ? <Spinner /> : (
-        <AdminContext.Provider value={ctx}>
-          <nav aria-label="Seções" className="mb-4 flex gap-1 overflow-x-auto pb-1">
-            {tabs.filter(([, , p]) => !p || perms!.has(p) || (p === "agenda.read" && (perms!.has("agenda.read_own") || perms!.has("agenda.read")))).map(([to, label]) => (
-              <NavLink key={to} to={`/app/${to}`} className={({ isActive }) => `pill min-h-11 shrink-0 px-4 py-2.5 text-sm ${isActive ? "pill-on" : ""}`}>{label}</NavLink>
-            ))}
-          </nav>
+    <div className="min-h-screen lg:pl-64">
+      <aside className="side only-desktop fixed inset-y-0 left-0 z-20 flex w-64 flex-col gap-3 overflow-y-auto border-r border-white/10 bg-black/25 p-3 backdrop-blur-xl">
+        <Link to="/" className="px-2 pt-1"><Logo /></Link>
+        <div className="glass !rounded-2xl px-3 py-2"><div className="text-[0.65rem] uppercase tracking-widest text-mute">Barbearia</div>{orgPicker}</div>
+        <nav aria-label="Seções" className="flex-1 space-y-3">
+          {groups.map(([g, items]) => (
+            <div key={g} className="space-y-0.5"><div className="px-3 text-[0.65rem] uppercase tracking-widest text-mute/80">{g}</div>
+              {items.map((i) => <NavLink key={i.to} to={`/app/${i.to}`} className={({ isActive }) => (isActive ? "on" : "")}><i.icon size={19} />{i.label}</NavLink>)}
+            </div>
+          ))}
+        </nav>
+        <div className="side space-y-0.5 border-t border-white/10 pt-2"><Link to="/c"><User size={19} />Visão de cliente</Link><button className="flex min-h-11 w-full items-center gap-3 rounded-2xl px-3 text-left text-sm text-mute hover:bg-white/10" onClick={() => auth.signOut()}><LogOut size={19} />Sair</button></div>
+      </aside>
+
+      <div className="mx-auto max-w-5xl px-4 pb-28 pt-[max(1rem,env(safe-area-inset-top))] lg:pb-10">
+        <header className="only-mobile mb-3 flex items-center justify-between gap-2">
+          <Link to="/"><Logo /></Link>
+          <div className="min-w-0 max-w-[55%]">{orgPicker}</div>
+        </header>
+        {!auth.me?.user.emailVerified && <div className="mb-3"><Notice kind="warn">Seu e-mail ainda não foi confirmado. <button className="underline" onClick={() => auth.reloadUser()}>Já confirmei</button></Notice></div>}
+        {err && <Notice kind="error">{err}</Notice>}
+        {!ctx ? <Spinner /> : (
+          <AdminContext.Provider value={ctx}>
           <Routes>
             <Route index element={<Navigate to="/app/inicio" replace />} />
             <Route path="inicio" element={<Home />} />
@@ -120,7 +171,22 @@ function Panel({ orgs }: { orgs: [string, string][] }) {
             <Route path="ajustes" element={<Settings />} />
             <Route path="*" element={<Notice>Página não encontrada.</Notice>} />
           </Routes>
-        </AdminContext.Provider>
+          </AdminContext.Provider>
+        )}
+      </div>
+
+      <nav className="bar only-mobile" aria-label="Navegação"><div className="mx-auto grid max-w-xl grid-cols-5">
+        {bottom.map((i) => <NavLink key={i.to} to={`/app/${i.to}`} className={({ isActive }) => (isActive ? "on" : "")}><i.icon size={22} />{i.short ?? i.label}</NavLink>)}
+        <button className={moreOn || moreOpen ? "on" : ""} onClick={() => setMoreOpen(true)}><Menu size={22} />Mais</button>
+      </div></nav>
+      {moreOpen && (
+        <Modal title="Menu" onClose={() => setMoreOpen(false)}>
+          <div className="grid grid-cols-3 gap-2">
+            {more.map((i) => <Link key={i.to} to={`/app/${i.to}`} onClick={() => setMoreOpen(false)} className="glass flex flex-col items-center gap-1.5 !rounded-2xl p-3 text-center text-xs"><Ico icon={i.icon} tone={i.tone} size={40} />{i.label}</Link>)}
+            <Link to="/c" className="glass flex flex-col items-center gap-1.5 !rounded-2xl p-3 text-center text-xs"><Ico icon={User} tone="slate" size={40} />Visão de cliente</Link>
+            <button onClick={() => auth.signOut()} className="glass flex flex-col items-center gap-1.5 !rounded-2xl p-3 text-center text-xs"><Ico icon={LogOut} tone="red" size={40} />Sair</button>
+          </div>
+        </Modal>
       )}
     </div>
   );

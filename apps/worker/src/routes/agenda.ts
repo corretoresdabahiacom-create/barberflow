@@ -152,7 +152,7 @@ agendaRoutes.get("/appointments/:id", async (c) => {
   const { appt } = await loadAuthorized(c, c.get("user"), "read");
   const org = c.get("org");
   const [items, history, customer, pay] = await Promise.all([
-    c.env.DB.prepare("SELECT name, price_cents, duration_min FROM appointment_items WHERE organization_id = ? AND appointment_id = ?").bind(org.id, appt.id).all(),
+    c.env.DB.prepare("SELECT service_id, name, price_cents, duration_min FROM appointment_items WHERE organization_id = ? AND appointment_id = ?").bind(org.id, appt.id).all(),
     c.env.DB.prepare("SELECT action, actor_kind, created_at FROM appointment_history WHERE organization_id = ? AND appointment_id = ? ORDER BY created_at").bind(org.id, appt.id).all(),
     c.env.DB.prepare("SELECT id, name, phone FROM customers WHERE organization_id = ? AND id = ?").bind(org.id, appt.customer_id).first(),
     c.env.DB.prepare("SELECT COALESCE(SUM(amount_cents),0) AS paid FROM payments WHERE organization_id = ? AND appointment_id = ?").bind(org.id, appt.id).first<{ paid: number }>(),

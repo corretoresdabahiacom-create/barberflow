@@ -78,3 +78,6 @@ A pedido do dono do projeto, o workflow `backup.yml`, o script `drive-backup.mjs
 
 ## ADR-025 — Monte seu visual sem armazenar fotos
 O repositório Style estava vazio, então o recurso foi desenhado do zero. Decisão: a foto não é persistida (nem em D1 nem em R2, que teria custo/risco); vai direto ao provedor de IA com visão e é descartada. Alternativas descartadas: guardar histórico de looks (aumenta risco LGPD) e IA no navegador (pesada, pior qualidade). Consequência: sem histórico; o cliente refaz quando quiser.
+
+## ADR-026 — Novo layout e comunicação por WhatsApp via link
+Decisão: redesenho com navegação inferior/lateral, ícones lucide e fonte livre; comunicação barbeiro/barbearia↔cliente por chat interno + links `wa.me` com texto pronto. Alternativa descartada: API oficial do WhatsApp Business (custo por conversa e aprovação de modelos; contraria a meta de custo zero). Consequência: o envio por WhatsApp é manual (o operador toca em enviar), sem automação de lembretes por essa via.

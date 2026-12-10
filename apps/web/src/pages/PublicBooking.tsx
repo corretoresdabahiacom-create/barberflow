@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import { CalendarCheck, CalendarPlus, Check, Clock, MapPin, MessageCircle, Navigation, Phone, Sparkles } from "lucide-react";
+import { Avatar, BarberPole, Ico } from "../components/Ico";
+import { SlotPicker } from "../components/SlotPicker";
+import { iconFor, toneFor } from "../lib/serviceIcons";
+import { downloadIcs, mapsLink, waLink } from "../lib/share";
 import { formatBRL } from "@naregua/shared";
 import { Turnstile } from "../components/Turnstile";
 import { Badge, Button, Card, Field, Input, Logo, Notice, Spinner, useAsync } from "../components/ui";
 import { api, errMsg } from "../lib/api";
-import { addDaysStr, fmtDateTime, fmtTime, todayIn } from "../lib/dates";
+import { fmtDateTime, fmtTime } from "../lib/dates";
 import { useAuth } from "../lib/auth";
 
 interface Service { id: string; name: string; description: string | null; priceCents: number; durationMin: number }
@@ -17,65 +22,62 @@ interface UnitPage {
 
 export function PublicBooking() {
   const { slug = "" } = useParams();
+  const [qs] = useSearchParams();
   const auth = useAuth();
   const [page, setPage] = useState<UnitPage | null>(null);
   const [loadErr, setLoadErr] = useState<string | null>(null);
-  const [proId, setProId] = useState<string>("");
-  const [svcIds, setSvcIds] = useState<string[]>([]);
-  const [date, setDate] = useState("");
-  const [slots, setSlots] = useState<string[] | null>(null);
+  const [proId, setProId] = useState<string>(qs.get("p") ?? "");
+  const [svcIds, setSvcIds] = useState<string[]>((qs.get("s") ?? "").split(",").filter(Boolean));
   const [slot, setSlot] = useState("");
-  const [name, setName] = useState("");
+  const [name, setName] = useState(auth.me?.user.name ?? "");
   const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(auth.me?.user.email ?? "");
   const [mkt, setMkt] = useState(false);
   const [token, setToken] = useState<string | null>(null);
   const [done, setDone] = useState<{ id: string; startsAt: string; status: string; cancelToken: string } | null>(null);
-  const { busy, error, setError, run } = useAsync();
-  const auto = useRef(0); // avanço automático para o próximo dia com horário (até 14 dias), enquanto o cliente não escolher a data
+  const { busy, error, run } = useAsync();
   const onToken = useCallback((t: string | null) => setToken(t), []);
+  const formRef = useRef<HTMLElement>(null);
 
-  useEffect(() => {
-    api<UnitPage>(`/public/units/${slug}`).then((p) => { setPage(p); setDate(todayIn(p.unit.timezone)); }).catch((e) => setLoadErr(errMsg(e)));
-  }, [slug]);
+  useEffect(() => { api<UnitPage>(`/public/units/${slug}`).then(setPage).catch((e) => setLoadErr(errMsg(e))); }, [slug]);
+  useEffect(() => { if (!name && auth.me?.user.name) setName(auth.me.user.name); if (!email && auth.me?.user.email) setEmail(auth.me.user.email); }, [auth.me, name, email]);
+  useEffect(() => { setSlot(""); }, [proId, svcIds]);
+  useEffect(() => { if (slot) formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }, [slot]);
 
   const pro = page?.professionals.find((p) => p.id === proId);
-  const pickService = (ids: string[]) => { auto.current = 1; setSvcIds(ids); };
   const chosen = useMemo(() => pro?.services.filter((s) => svcIds.includes(s.id)) ?? [], [pro, svcIds]);
   const total = chosen.reduce((a, s) => a + s.priceCents, 0);
   const minutes = chosen.reduce((a, s) => a + s.durationMin, 0);
-
-  useEffect(() => {
-    setSlot("");
-    if (!page || !proId || svcIds.length === 0 || !date) { setSlots(null); return; }
-    setSlots(null);
-    api<{ slots: string[] }>(`/public/units/${slug}/availability?professionalId=${proId}&serviceIds=${svcIds.join(",")}&date=${date}`)
-      .then((r) => {
-        if (r.slots.length === 0 && auto.current > 0 && auto.current <= 14) { auto.current += 1; setDate(addDaysStr(date, 1)); return; }
-        auto.current = 0;
-        setSlots(r.slots);
-      }).catch((e) => { setSlots([]); setError(errMsg(e)); });
-  }, [page, proId, svcIds, date, slug, setError]);
+  const step = !proId ? 1 : chosen.length === 0 ? 2 : !slot ? 3 : 4;
 
   if (loadErr) return <Shell><Notice kind="error">{loadErr === "Recurso não encontrado" ? "Barbearia não encontrada. Confira o link ou o QR Code." : loadErr}</Notice></Shell>;
   if (!page) return <Shell><Spinner /></Shell>;
   const tz = page.unit.timezone;
+  const u = page.unit;
 
   if (done) {
     const link = `${location.origin}/agendamento/${done.id}#${done.cancelToken}`;
+    const wa = waLink(u.phone, `Olá! Acabei de agendar em ${fmtDateTime(done.startsAt, tz)}. Meu nome é ${name}.`);
     return (
-      <Shell title={page.unit.name}>
-        <Card className="space-y-3">
-          <Notice kind="ok">{done.status === "pending" ? "Pedido enviado! A barbearia vai confirmar." : "Agendamento confirmado!"}</Notice>
-          <p className="text-lg font-semibold">{fmtDateTime(done.startsAt, tz)}</p>
-          <p className="text-sm text-mute">{page.unit.address}</p>
-          <p className="text-sm">Guarde este link para ver ou cancelar seu horário (até {Math.round(page.unit.cancelWindowMin / 60)}h antes):</p>
-          <input readOnly value={link} onFocus={(e) => e.currentTarget.select()} className="w-full rounded-xl border border-line bg-coal p-2 text-xs" />
+      <Shell title={u.name}>
+        <div className="hero rise space-y-3 p-5">
+          <div className="flex items-center gap-3"><Ico icon={CalendarCheck} tone="green" size={52} /><div><div className="text-lg font-bold">{done.status === "pending" ? "Pedido enviado!" : "Agendado!"}</div><div className="text-sm text-mute">{done.status === "pending" ? "A barbearia vai confirmar em breve." : "Esperamos você."}</div></div></div>
+          <p className="text-2xl font-bold">{fmtDateTime(done.startsAt, tz)}</p>
+          {u.address && <p className="flex items-center gap-1.5 text-sm text-mute"><MapPin size={16} />{u.address}</p>}
+          <div className="flex flex-wrap gap-2 pt-1">
+            <Button onClick={() => downloadIcs({ id: done.id, title: `Barbearia ${u.name}`, startsAt: done.startsAt, endsAt: new Date(Date.parse(done.startsAt) + minutes * 60000).toISOString(), location: u.address })}><CalendarPlus size={16} className="mr-1 inline" />Adicionar ao calendário</Button>
+            {wa && <a href={wa} target="_blank" rel="noreferrer"><Button variant="ghost"><MessageCircle size={16} className="mr-1 inline" />WhatsApp</Button></a>}
+            {mapsLink(u.address) && <a href={mapsLink(u.address)!} target="_blank" rel="noreferrer"><Button variant="ghost"><Navigation size={16} className="mr-1 inline" />Como chegar</Button></a>}
+          </div>
+        </div>
+        <Card className="space-y-2">
+          <p className="text-sm">Guarde este link para <b>ver, remarcar ou cancelar</b> (até {Math.round(u.cancelWindowMin / 60)}h antes):</p>
+          <input readOnly value={link} onFocus={(e) => e.currentTarget.select()} className="w-full rounded-xl border border-white/15 bg-black/25 p-2 text-xs" />
           <div className="flex gap-2">
             <Button variant="ghost" onClick={() => navigator.clipboard?.writeText(link)}>Copiar link</Button>
             <Link to={`/agendamento/${done.id}#${done.cancelToken}`}><Button>Ver agendamento</Button></Link>
           </div>
-          <p className="text-xs text-mute">Quer acompanhar tudo no app? <Link className="text-amber underline" to="/entrar">Crie sua conta</Link> com o mesmo e-mail.</p>
+          <p className="text-xs text-mute">Quer histórico, remarcação em 1 toque e conversa com a barbearia? <Link className="text-amber underline" to="/entrar">Crie sua conta</Link> com o mesmo e-mail.</p>
         </Card>
       </Shell>
     );
@@ -92,86 +94,109 @@ export function PublicBooking() {
     if (r) setDone({ ...r.appointment, cancelToken: r.cancelToken });
   }
 
+  const wa = waLink(u.phone, "Olá! Vim pelo link de agendamento.");
   return (
-    <Shell title={page.unit.name} subtitle={[page.unit.address, page.unit.phone].filter(Boolean).join(" · ")}>
+    <Shell>
+      <section className="hero rise p-5">
+        <div className="flex items-start gap-4">
+          <BarberPole height={84} />
+          <div className="min-w-0 flex-1 space-y-1">
+            <p className="text-xs uppercase tracking-widest text-amber">{page.unit.organizationName}</p>
+            <h1 className="text-2xl font-extrabold leading-tight">{u.name}</h1>
+            {u.address && <p className="flex items-start gap-1.5 text-sm text-mute"><MapPin size={15} className="mt-0.5 shrink-0" />{u.address}</p>}
+            <div className="flex flex-wrap gap-2 pt-2">
+              {wa && <a className="chip" href={wa} target="_blank" rel="noreferrer"><MessageCircle size={14} />WhatsApp</a>}
+              {u.phone && <a className="chip" href={`tel:${u.phone.replace(/[^\d+]/g, "")}`}><Phone size={14} />Ligar</a>}
+              {mapsLink(u.address) && <a className="chip" href={mapsLink(u.address)!} target="_blank" rel="noreferrer"><Navigation size={14} />Mapa</a>}
+              <Link className="chip" to={`/b/${slug}/estilo`}><Sparkles size={14} />Monte seu visual</Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <ol className="flex items-center gap-1.5 text-xs" aria-label="Etapas">
+        {["Barbeiro", "Serviços", "Horário", "Confirmar"].map((t, i) => (
+          <li key={t} className={`flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden rounded-full px-2 py-1.5 ${step === i + 1 ? "bg-amber/20 text-amber font-semibold" : step > i + 1 ? "text-ok" : "text-mute"}`}>
+            <span className="grid size-5 place-items-center rounded-full bg-white/10 text-[0.65rem]">{step > i + 1 ? <Check size={12} /> : i + 1}</span><span className="truncate">{t}</span>
+          </li>
+        ))}
+      </ol>
+
       {page.professionals.length === 0 && <Notice kind="warn">Esta barbearia ainda não publicou horários.</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
 
-      <Link to={`/b/${slug}/estilo`} className="glass block rounded-2xl p-3 text-sm">
-        <b className="text-amber">✨ Monte seu visual</b> — tire uma selfie e veja cortes, barba e roupa para sua ocasião.
-      </Link>
-
       <section aria-labelledby="s1" className="space-y-2">
-        <h2 id="s1" className="font-semibold">1. Profissional</h2>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <h2 id="s1" className="font-bold">Escolha o profissional</h2>
+        <div className="hscroll">
           {page.professionals.map((p) => (
             <button key={p.id} onClick={() => { setProId(p.id); setSvcIds([]); }} aria-pressed={proId === p.id}
-              className={`min-h-11 rounded-xl border p-3 text-left ${proId === p.id ? "border-amber bg-amber/10" : "border-line bg-panel"}`}>
-              <div className="font-medium">{p.name}</div>
-              {p.bio && <div className="text-xs text-mute">{p.bio}</div>}
+              className={`glass flex w-32 flex-col items-center gap-2 !rounded-3xl p-3 text-center transition ${proId === p.id ? "!border-amber ring-2 ring-amber/50" : ""}`}>
+              <Avatar name={p.name} size={56} />
+              <span className="text-sm font-semibold leading-tight">{p.name}</span>
+              {p.bio && <span className="line-clamp-2 text-[0.7rem] text-mute">{p.bio}</span>}
             </button>
           ))}
         </div>
       </section>
 
       {pro && (
-        <section aria-labelledby="s2" className="space-y-2">
-          <h2 id="s2" className="font-semibold">2. Serviços</h2>
+        <section aria-labelledby="s2" className="space-y-2 rise">
+          <h2 id="s2" className="font-bold">Serviços</h2>
           {pro.services.map((s) => {
             const on = svcIds.includes(s.id);
             return (
-              <label key={s.id} className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border p-3 ${on ? "border-amber bg-amber/10" : "border-line bg-panel"}`}>
-                <input type="checkbox" checked={on} onChange={() => pickService(on ? svcIds.filter((x) => x !== s.id) : svcIds.length < 5 ? [...svcIds, s.id] : svcIds)} className="size-5 accent-amber" />
-                <span className="flex-1"><span className="block font-medium">{s.name}</span><span className="text-xs text-mute">{s.durationMin} min</span></span>
-                <span className="font-semibold">{formatBRL(s.priceCents)}</span>
+              <label key={s.id} className={`glass flex min-h-16 cursor-pointer items-center gap-3 !rounded-2xl p-3 transition ${on ? "!border-amber ring-1 ring-amber/60" : ""}`}>
+                <Ico icon={iconFor(s.name)} tone={toneFor(s.name)} size={42} />
+                <span className="min-w-0 flex-1"><span className="block font-semibold">{s.name}</span><span className="flex items-center gap-1 text-xs text-mute"><Clock size={12} />{s.durationMin} min</span>{s.description && <span className="line-clamp-1 text-xs text-mute">{s.description}</span>}</span>
+                <span className="text-right"><span className="block font-bold">{formatBRL(s.priceCents)}</span></span>
+                <input type="checkbox" checked={on} onChange={() => setSvcIds(on ? svcIds.filter((x) => x !== s.id) : svcIds.length < 5 ? [...svcIds, s.id] : svcIds)} className="size-5" aria-label={`Selecionar ${s.name}`} />
               </label>
             );
           })}
-          {chosen.length > 0 && <p className="text-sm text-mute">Total: <b className="text-cream">{formatBRL(total)}</b> · {minutes} min</p>}
         </section>
       )}
 
       {chosen.length > 0 && (
-        <section aria-labelledby="s3" className="space-y-2">
-          <h2 id="s3" className="font-semibold">3. Dia e horário</h2>
-          <Input type="date" aria-label="Data" value={date} min={todayIn(tz)} max={addDaysStr(todayIn(tz), page.unit.maxDaysAhead)} onChange={(e) => { auto.current = 0; setDate(e.target.value); }} />
-          {slots === null ? <Spinner /> : slots.length === 0 ? <Notice>Sem horários neste dia. Tente outra data.</Notice> : (
-            <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="Horários">
-              {slots.map((s) => (
-                <button key={s} role="radio" aria-checked={slot === s} onClick={() => setSlot(s)}
-                  className={`min-h-11 rounded-lg border text-sm ${slot === s ? "border-amber bg-amber text-ink font-semibold" : "border-line bg-panel"}`}>{fmtTime(s, tz)}</button>
-              ))}
-            </div>
-          )}
+        <section aria-labelledby="s3" className="space-y-2 rise">
+          <h2 id="s3" className="font-bold">Dia e horário</h2>
+          <SlotPicker slug={slug} professionalId={proId} serviceIds={svcIds} tz={tz} maxDaysAhead={u.maxDaysAhead} value={slot} onChange={setSlot} />
         </section>
       )}
 
       {slot && (
-        <section aria-labelledby="s4" className="space-y-3">
-          <h2 id="s4" className="font-semibold">4. Seus dados</h2>
+        <section ref={formRef} aria-labelledby="s4" className="space-y-3 rise scroll-mt-4">
+          <h2 id="s4" className="font-bold">Seus dados</h2>
           <Field label="Nome"><Input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" /></Field>
           <Field label="WhatsApp / telefone" hint="Com DDD. Usado só para este agendamento."><Input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" autoComplete="tel" /></Field>
           <Field label="E-mail (opcional)"><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" /></Field>
           <label className="flex items-start gap-2 text-sm text-mute">
-            <input type="checkbox" checked={mkt} onChange={(e) => setMkt(e.target.checked)} className="mt-1 size-5 accent-amber" />
+            <input type="checkbox" checked={mkt} onChange={(e) => setMkt(e.target.checked)} className="mt-1" />
             <span>Aceito receber novidades e promoções desta barbearia (opcional; você pode revogar quando quiser).</span>
           </label>
           {siteKey ? <Turnstile siteKey={siteKey} onToken={onToken} /> : <Notice kind="warn">Agendamento online temporariamente indisponível (verificação anti-robô não configurada). Ligue para a barbearia.</Notice>}
           <p className="text-xs text-mute">Ao agendar você concorda com os <Link to="/termos" className="underline">Termos</Link> e a <Link to="/privacidade" className="underline">Política de Privacidade</Link>.</p>
-          <Button onClick={submit} disabled={!canSubmit || busy} className="w-full">{busy ? "Agendando…" : `Confirmar ${fmtTime(slot, tz)}`}</Button>
         </section>
       )}
 
-      <p className="pt-4 text-center text-sm text-mute">
+      <p className="pt-2 text-center text-sm text-mute">
         {auth.me ? <Link to="/c" className="underline">Meus agendamentos</Link> : <>Já é cliente? <Link to="/entrar" className="text-amber underline">Entrar</Link></>}
       </p>
+
+      {chosen.length > 0 && (
+        <div className="bar">
+          <div className="mx-auto flex max-w-xl items-center gap-3">
+            <div className="min-w-0 flex-1 text-sm"><div className="font-bold">{formatBRL(total)} <span className="font-normal text-mute">· {minutes} min</span></div><div className="truncate text-xs text-mute">{slot ? fmtDateTime(slot, tz) : chosen.map((s) => s.name).join(", ")}</div></div>
+            <Button onClick={submit} disabled={!canSubmit || busy} className="!min-h-12 px-5">{busy ? "Agendando…" : slot ? `Confirmar ${fmtTime(slot, tz)}` : "Escolha o horário"}</Button>
+          </div>
+        </div>
+      )}
     </Shell>
   );
 }
 
 export function Shell({ children, title, subtitle }: { children: React.ReactNode; title?: string; subtitle?: string }) {
   return (
-    <main className="mx-auto max-w-xl space-y-5 px-4 pb-16 pt-[max(1.25rem,env(safe-area-inset-top))]">
+    <main className="mx-auto max-w-xl space-y-5 overflow-x-clip px-4 pb-32 pt-[max(1.25rem,env(safe-area-inset-top))]">
       <header className="space-y-1">
         <Link to="/"><Logo /></Link>
         {title && <h1 className="text-2xl font-bold">{title}</h1>}
