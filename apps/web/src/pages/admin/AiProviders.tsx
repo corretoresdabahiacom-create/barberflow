@@ -6,11 +6,13 @@ import { orgPath, useAdmin } from "./ctx";
 interface Prov { id: string; kind: string; label: string; model: string; baseUrl: string | null; keyHint: string; position: number; enabled: boolean; lastStatus: string | null; lastUsedAt: string | null }
 interface List { providers: Prov[]; canStoreKeys: boolean; max: number }
 
-const KINDS: Record<string, { name: string; model: string; where: string; url?: string }> = {
+const KINDS: Record<string, { name: string; model: string; where: string; url?: string; as?: string }> = {
   gemini: { name: "Google Gemini (tem plano grátis)", model: "gemini-2.5-flash", where: "Crie a chave em aistudio.google.com/apikey" },
   groq: { name: "Groq (tem plano grátis)", model: "llama-3.3-70b-versatile", where: "Crie a chave em console.groq.com/keys" },
   openrouter: { name: "OpenRouter (modelos grátis)", model: "openrouter/free", where: "Crie a chave em openrouter.ai/keys" },
   xai: { name: "Grok / xAI (pago)", model: "", where: "A API do Grok é paga por uso. Crie a chave em console.x.ai" },
+  mistral: { name: "Mistral (tem plano grátis)", model: "mistral-small-latest", where: "Crie a chave em console.mistral.ai", url: "https://api.mistral.ai/v1", as: "openai_compatible" },
+  cerebras: { name: "Cerebras (tem plano grátis)", model: "llama-3.3-70b", where: "Crie a chave em cloud.cerebras.ai", url: "https://api.cerebras.ai/v1", as: "openai_compatible" },
   openai_compatible: { name: "Outro (compatível com OpenAI)", model: "", where: "Serve para Mistral, DeepSeek, Together, Cerebras e outros. Informe o endereço base (https) e o modelo.", url: "https://api.provedor.com/v1" },
 };
 
@@ -41,7 +43,8 @@ export function AiProviders({ onChange }: { onChange: () => void }) {
 
   const k = KINDS[kind]!;
   const needModel = !k.model;
-  const canAdd = data.canStoreKeys && f.label.trim().length >= 2 && f.apiKey.trim().length >= 8 && (!needModel || f.model.trim().length >= 2) && (kind !== "openai_compatible" || f.baseUrl.trim().startsWith("https://")) && data.providers.length < data.max;
+  const isCompat = (k.as ?? kind) === "openai_compatible";
+  const canAdd = data.canStoreKeys && f.label.trim().length >= 2 && f.apiKey.trim().length >= 8 && (!needModel || f.model.trim().length >= 2) && (!isCompat || k.url !== undefined && kind !== "openai_compatible" || f.baseUrl.trim().startsWith("https://")) && data.providers.length < data.max;
   const move = async (i: number, d: -1 | 1) => {
     const ids = data.providers.map((p) => p.id);
     const j = i + d;
@@ -54,11 +57,11 @@ export function AiProviders({ onChange }: { onChange: () => void }) {
     <Card className="space-y-3">
       <div>
         <h3 className="font-semibold">Provedores de IA</h3>
-        <p className="text-sm text-mute">Adicione quantos quiser. A IA usa o <b>primeiro</b> da lista; se ele falhar (limite do plano grátis, chave inválida, fora do ar), o <b>próximo assume</b> automaticamente.</p>
+        <p className="text-sm text-mute">Adicione quantos quiser. A IA usa o <b>primeiro</b> da lista; se ele falhar (limite do plano grátis, chave inválida, fora do ar), o <b>próximo assume</b> automaticamente. Por último entra a <b>IA gratuita da Cloudflare</b> (já inclusa, sem chave), para texto e também para fotos — assim a IA quase nunca fica parada.</p>
       </div>
       {error && <Notice kind="error">{error}</Notice>}
       {!data.canStoreKeys && (
-        <Notice kind="warn">Falta uma configuração no servidor para guardar chaves com segurança: crie o Secret <b>AI_KEY_SECRET</b> no Cloudflare (Workers → barberflow → Settings → Variables and Secrets) com um texto aleatório de 32+ caracteres (ex.: gerado com <code>openssl rand -base64 32</code>) e publique de novo.</Notice>
+        <Notice kind="warn">Enquanto isso, a IA gratuita da Cloudflare já funciona sem chave. Para guardar as <i>suas</i> chaves com segurança falta uma configuração no servidor: crie o Secret <b>AI_KEY_SECRET</b> no Cloudflare (Workers → barberflow → Settings → Variables and Secrets) com um texto aleatório de 32+ caracteres (ex.: gerado com <code>openssl rand -base64 32</code>) e publique de novo.</Notice>
       )}
 
       {data.providers.length === 0 ? <p className="text-sm text-mute">Nenhum provedor cadastrado ainda.</p> : (
@@ -110,9 +113,9 @@ export function AiProviders({ onChange }: { onChange: () => void }) {
       <form className="space-y-2 rounded-2xl border border-white/15 p-3" autoComplete="off" onSubmit={async (e) => {
         e.preventDefault();
         if (!canAdd || busy) return;
-        const body: Record<string, string> = { kind, label: f.label.trim(), apiKey: f.apiKey.trim() };
-        if (f.model.trim()) body.model = f.model.trim();
-        if (kind === "openai_compatible") body.baseUrl = f.baseUrl.trim();
+        const body: Record<string, string> = { kind: k.as ?? kind, label: f.label.trim(), apiKey: f.apiKey.trim() };
+        if (f.model.trim()) body.model = f.model.trim(); else if (k.as) body.model = k.model;
+        if (isCompat) body.baseUrl = (kind !== "openai_compatible" ? k.url! : f.baseUrl.trim());
         if (await run(() => api(base, { method: "POST", auth: true, body }))) { setF({ label: "", model: "", baseUrl: "", apiKey: "" }); await after(); }
       }}>
         <h4 className="text-sm font-semibold">Adicionar provedor ({data.providers.length}/{data.max})</h4>

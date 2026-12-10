@@ -16,7 +16,7 @@ interface Service { id: string; name: string; description: string | null; priceC
 interface Pro { id: string; name: string; bio: string | null; services: Service[] }
 interface UnitPage {
   unit: { slug: string; name: string; organizationName: string; address: string | null; phone: string | null; timezone: string; cancelWindowMin: number; maxDaysAhead: number };
-  branding?: { accent: string; tagline: string | null };
+  branding?: { accent: string; tagline: string | null; logo?: string | null };
   professionals: Pro[];
   turnstileSiteKey: string | null;
 }
@@ -109,6 +109,7 @@ export function PublicBooking() {
         <div className="flex items-start gap-4">
           <BarberPole height={84} />
           <div className="min-w-0 flex-1 space-y-1">
+            {page.branding?.logo && <img src={page.branding.logo} alt={`Logo ${page.unit.organizationName}`} className="mb-2 size-16 rounded-2xl object-cover" />}
             <p className="text-xs uppercase tracking-widest text-amber">{page.unit.organizationName}</p>
             {page.branding?.tagline && <p className="text-sm text-cream/90">{page.branding.tagline}</p>}
             <h1 className="text-2xl font-extrabold leading-tight">{u.name}</h1>

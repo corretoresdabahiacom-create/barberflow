@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { formatBRL } from "@naregua/shared";
+import { Link } from "react-router-dom";
 import { AlertTriangle, MessageCircle, TrendingDown, TrendingUp } from "lucide-react";
 import { Notice, Spinner } from "../../components/ui";
 import { api, errMsg } from "../../lib/api";
@@ -49,7 +50,7 @@ export function Indicators() {
       </div>
 
       {d.staleOpen > 0 && (
-        <Notice kind="warn"><span className="inline-flex items-center gap-1.5"><AlertTriangle size={15} /><b>{d.staleOpen}</b> {d.staleOpen === 1 ? "atendimento aberto há mais de 1 dia" : "atendimentos abertos há mais de 1 dia"} sem concluir ou cancelar — é por aqui que o dinheiro vaza. Feche na Agenda.</span></Notice>
+        <Notice kind="warn"><span className="inline-flex items-center gap-1.5"><AlertTriangle size={15} /><b>{d.staleOpen}</b> {d.staleOpen === 1 ? "atendimento aberto há mais de 1 dia" : "atendimentos abertos há mais de 1 dia"} sem concluir ou cancelar — é por aqui que o dinheiro vaza. <Link to="/app/comandas" className="underline">Fechar comandas</Link></span></Notice>
       )}
 
       <section className="glass p-4">

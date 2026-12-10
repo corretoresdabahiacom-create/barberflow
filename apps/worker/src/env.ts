@@ -39,6 +39,7 @@ export interface Env {
   /** Binding do Cloudflare Workers AI (cota gratuita diária da conta). */
   AI?: { run: (model: string, input: unknown) => Promise<unknown> };
   WORKERS_AI_MODEL?: string;
+  WORKERS_AI_VISION_MODEL?: string;
 }
 
 export interface AiImage {

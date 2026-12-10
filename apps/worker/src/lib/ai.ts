@@ -8,7 +8,7 @@ import type { AiClient, AiRequest, AiResult, Env, OrgAiProvider } from "../env";
 export const AI_TIMEOUT_MS = 15_000;
 /** Teto de tempo da cadeia inteira: com muitos provedores, ninguém espera minutos. */
 export const AI_CHAIN_BUDGET_MS = 55_000;
-export const DEFAULT_ORDER = ["gemini", "groq", "openrouter", "workers-ai", "xai"];
+export const DEFAULT_ORDER = ["gemini", "groq", "openrouter", "workers-ai", "workers-ai-vision", "xai"];
 
 type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -104,6 +104,23 @@ const PROVIDERS: Provider[] = [
         max_tokens: req.maxTokens,
       })) as { response?: unknown };
       return typeof out?.response === "string" ? out.response : "";
+    },
+  },
+  {
+    // Reserva gratuita para fotos (Monte seu visual): modelo de visão do Workers AI, sem chave de terceiros.
+    id: "workers-ai-vision",
+    enabled: (e, req) => Boolean(e.AI) && Boolean(req?.images?.length),
+    run: async (req, env) => {
+      const img = req.images![0]!;
+      const bin = atob(img.data);
+      const bytes = Array.from(bin, (ch) => ch.charCodeAt(0));
+      const out = (await env.AI!.run(env.WORKERS_AI_VISION_MODEL || "@cf/llava-hf/llava-1.5-7b-hf", {
+        image: bytes,
+        prompt: `${req.system}\n\n${req.user}`,
+        max_tokens: req.maxTokens,
+      })) as { description?: unknown; response?: unknown };
+      const t = out?.description ?? out?.response;
+      return typeof t === "string" ? t : "";
     },
   },
   {

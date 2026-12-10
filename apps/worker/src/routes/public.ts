@@ -75,9 +75,9 @@ publicRoutes.get("/units/:slug", async (c) => {
   }
   const org = await c.env.DB.prepare("SELECT name FROM organizations WHERE id = ?").bind(unit.organization_id).first<{ name: string }>();
 
-  const brand = await c.env.DB.prepare("SELECT accent, tagline FROM org_branding WHERE organization_id = ?").bind(unit.organization_id).first<{ accent: string; tagline: string | null }>();
+  const brand = await c.env.DB.prepare("SELECT accent, tagline, logo FROM org_branding WHERE organization_id = ?").bind(unit.organization_id).first<{ accent: string; tagline: string | null; logo: string | null }>();
   return c.json({
-    branding: { accent: brand?.accent ?? "amber", tagline: brand?.tagline ?? null },
+    branding: { accent: brand?.accent ?? "amber", tagline: brand?.tagline ?? null, logo: brand?.logo ?? null },
     unit: {
       slug: unit.slug, name: unit.name, organizationName: org?.name ?? unit.name,
       address: unit.address,

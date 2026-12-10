@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check } from "lucide-react";
+import { Check, ImagePlus, Trash2 } from "lucide-react";
 import { Button, Card, Field, Input, Notice, Spinner, useAsync } from "../../components/ui";
 import { api, errMsg } from "../../lib/api";
 import { ACCENTS, HOME_WIDGETS, usePrefs, type AccentKey } from "../../lib/prefs";
@@ -20,6 +20,18 @@ function Swatches({ value, onPick, allowNone }: { value: string | undefined; onP
   );
 }
 
+/** Reduz a imagem escolhida para 256 px (JPEG/PNG) e devolve data URL pequena (cabe no limite de 60 mil caracteres). */
+async function shrink(file: File): Promise<string> {
+  const bmp = await createImageBitmap(file);
+  const side = 256;
+  const k = Math.min(1, side / Math.max(bmp.width, bmp.height));
+  const cv = document.createElement("canvas");
+  cv.width = Math.max(1, Math.round(bmp.width * k)); cv.height = Math.max(1, Math.round(bmp.height * k));
+  cv.getContext("2d")!.drawImage(bmp, 0, 0, cv.width, cv.height);
+  for (const q of [0.85, 0.7, 0.5, 0.35]) { const d = cv.toDataURL("image/jpeg", q); if (d.length <= 58000) return d; }
+  throw new Error("Imagem complexa demais; use uma logo mais simples.");
+}
+
 function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
   return <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 py-1 text-sm"><span>{label}</span><input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} /></label>;
 }
@@ -30,13 +42,14 @@ export function Personalize() {
   const [prefs, setPrefs] = usePrefs(orgId);
   const [accent, setAccent] = useState<AccentKey>("amber");
   const [tagline, setTagline] = useState("");
+  const [logo, setLogo] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [saved, setSaved] = useState(false);
   const [svcs, setSvcs] = useState<{ id: string; name: string; featured: number; status: string }[] | null>(null);
   const { busy, error, setError, run } = useAsync();
 
   useEffect(() => {
-    api<{ accent: AccentKey; tagline: string | null }>(orgPath(orgId, "/branding"), { auth: true }).then((b) => { setAccent(b.accent); setTagline(b.tagline ?? ""); setLoaded(true); }).catch((e) => { setError(errMsg(e)); setLoaded(true); });
+    api<{ accent: AccentKey; tagline: string | null; logo: string | null }>(orgPath(orgId, "/branding"), { auth: true }).then((b) => { setAccent(b.accent); setTagline(b.tagline ?? ""); setLogo(b.logo); setLoaded(true); }).catch((e) => { setError(errMsg(e)); setLoaded(true); });
     if (can("catalog.read")) api<{ services: { id: string; name: string; featured: number; status: string }[] }>(orgPath(orgId, "/services"), { auth: true }).then((r) => setSvcs(r.services.filter((s) => s.status === "active"))).catch(() => setSvcs([]));
   }, [orgId, can, setError]);
 
@@ -60,8 +73,15 @@ export function Personalize() {
           <h2 className="text-lg font-semibold">App da barbearia (clientes)</h2>
           <p className="text-sm text-mute">Cor e frase aparecem na página de agendamento{slug ? <> (<a className="underline" href={`/b/${slug}`} target="_blank" rel="noreferrer">ver</a>)</> : null} e são a cor padrão do painel de toda a equipe.</p>
           <Swatches value={accent} onPick={(k) => k && setAccent(k)} />
+          <Field label="Logo da barbearia" hint="Foto ou imagem quadrada; é reduzida automaticamente.">
+            <div className="flex items-center gap-3">
+              {logo ? <img src={logo} alt="Logo atual" className="size-16 rounded-2xl object-cover" /> : <div className="grid size-16 place-items-center rounded-2xl bg-white/10 text-mute"><ImagePlus size={22} /></div>}
+              <label className="chip cursor-pointer"><ImagePlus size={14} />Escolher<input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; try { setLogo(await shrink(f)); setSaved(false); } catch (er) { setError(er instanceof Error ? er.message : "Não consegui ler a imagem"); } }} /></label>
+              {logo && <button type="button" className="chip" onClick={() => { setLogo(null); setSaved(false); }}><Trash2 size={14} />Remover</button>}
+            </div>
+          </Field>
           <Field label="Frase de destaque" hint="Até 80 caracteres. Ex.: Corte e barba com hora marcada."><Input maxLength={80} value={tagline} onChange={(e) => setTagline(e.target.value)} /></Field>
-          <Button disabled={busy} onClick={async () => { setSaved(false); if (await run(() => api(orgPath(orgId, "/branding"), { method: "PUT", auth: true, body: { accent, tagline: tagline.trim() || null } }))) setSaved(true); }}>{saved ? "Salvo ✓" : "Salvar"}</Button>
+          <Button disabled={busy} onClick={async () => { setSaved(false); if (await run(() => api(orgPath(orgId, "/branding"), { method: "PUT", auth: true, body: { accent, tagline: tagline.trim() || null, logo } }))) setSaved(true); }}>{saved ? "Salvo ✓" : "Salvar"}</Button>
         </Card>
       )}
 

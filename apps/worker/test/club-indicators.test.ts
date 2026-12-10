@@ -7,7 +7,7 @@ describe("personalização (branding) e serviço em alta", () => {
   it("dono define cor e frase; a página pública devolve; manager não altera; cor inválida é recusada", async () => {
     const S = await createShop("brand");
     const o = `/api/orgs/${S.orgId}`;
-    expect((await api("GET", `${o}/branding`, { token: S.ownerToken })).body).toEqual({ accent: "amber", tagline: null });
+    expect((await api("GET", `${o}/branding`, { token: S.ownerToken })).body).toEqual({ accent: "amber", tagline: null, logo: null });
     expect((await api("PUT", `${o}/branding`, { token: S.ownerToken, body: { accent: "blue", tagline: "Corte e barba" } })).status).toBe(200);
     expect((await api("PUT", `${o}/branding`, { token: S.ownerToken, body: { accent: "#ff0000" } })).status).toBe(400);
     const m = await addStaff(S, "manager");
@@ -15,8 +15,20 @@ describe("personalização (branding) e serviço em alta", () => {
     expect((await api("GET", `${o}/branding`, { token: m.token })).body.accent).toBe("blue");
     await api("PATCH", `${o}/services/${S.serviceId}`, { token: S.ownerToken, body: { featured: true } });
     const pub = await api("GET", `/api/public/units/${S.slug}`);
-    expect(pub.body.branding).toEqual({ accent: "blue", tagline: "Corte e barba" });
+    expect(pub.body.branding).toEqual({ accent: "blue", tagline: "Corte e barba", logo: null });
     expect(pub.body.professionals[0].services[0].featured).toBe(true);
+  });
+
+  it("logo: aceita imagem pequena, preserva ao salvar sem logo, recusa formato inválido e remove com null", async () => {
+    const S = await createShop("logo");
+    const o = `/api/orgs/${S.orgId}`;
+    const logo = "data:image/png;base64,iVBORw0KGgo=";
+    expect((await api("PUT", `${o}/branding`, { token: S.ownerToken, body: { accent: "amber", logo } })).status).toBe(200);
+    expect((await api("PUT", `${o}/branding`, { token: S.ownerToken, body: { accent: "rose" } })).status).toBe(200);
+    expect((await api("GET", `/api/public/units/${S.slug}`)).body.branding.logo).toBe(logo);
+    expect((await api("PUT", `${o}/branding`, { token: S.ownerToken, body: { accent: "amber", logo: "data:text/html;base64,PHNjcmlwdD4=" } })).status).toBe(400);
+    expect((await api("PUT", `${o}/branding`, { token: S.ownerToken, body: { accent: "amber", logo: null } })).status).toBe(200);
+    expect((await api("GET", `${o}/branding`, { token: S.ownerToken })).body.logo).toBeNull();
   });
 
   it("outra barbearia não enxerga a marca", async () => {

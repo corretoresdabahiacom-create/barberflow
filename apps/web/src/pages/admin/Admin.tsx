@@ -24,6 +24,7 @@ import { Reports, Settings } from "./Settings";
 import { NAV, type NavItem } from "./nav";
 import { Indicators } from "./Indicators";
 import { Club } from "./Club";
+import { Comandas } from "./Comandas";
 import { Personalize } from "./Personalize";
 import { applyTheme, usePrefs } from "../../lib/prefs";
 
@@ -136,6 +137,7 @@ function Panel({ orgs }: { orgs: [string, string][] }) {
             <Route index element={<Navigate to="/app/inicio" replace />} />
             <Route path="inicio" element={<Home />} />
             <Route path="agenda" element={<Agenda />} />
+            <Route path="comandas" element={<Comandas />} />
             <Route path="profissionais" element={<Professionals />} />
             <Route path="servicos" element={<Services />} />
             <Route path="clientes" element={<Customers />} />
