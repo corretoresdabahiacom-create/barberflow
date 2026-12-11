@@ -1,4 +1,5 @@
 import { createApp } from "./app";
+import { buildEmailRequest } from "./lib/emailProvider";
 import { verifyFirebaseToken } from "./auth/firebase";
 import { runScheduled } from "./domain/outbox";
 import type { AppDeps, EmailSender, Env, PushSender } from "./env";
@@ -23,20 +24,14 @@ async function verifyTurnstile(token: string | undefined, ip: string | null, env
 }
 
 /**
- * Provedor de e-mail por HTTP (formato compatível com a API do Resend).
+ * Provedor de e-mail por HTTP: Brevo (chave xkeysib-…, grátis 300/dia sem domínio) ou Resend (chave re_…).
  * ATENÇÃO: nunca testado contra um provedor real nesta fase — só ativa com EMAIL_API_KEY + EMAIL_FROM configurados.
  */
 const email: EmailSender = {
   enabled: (env) => Boolean(env.EMAIL_API_KEY && env.EMAIL_FROM),
   send: async (msg, env) => {
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { authorization: `Bearer ${env.EMAIL_API_KEY}`, "content-type": "application/json" },
-      body: JSON.stringify({
-        from: env.EMAIL_FROM, to: [msg.to], subject: msg.subject, text: msg.body,
-        ...(msg.unsubscribeUrl ? { headers: { "List-Unsubscribe": `<${msg.unsubscribeUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } } : {}),
-      }),
-    });
+    const { url, init } = buildEmailRequest(env.EMAIL_API_KEY!, env.EMAIL_FROM!, msg);
+    const res = await fetch(url, init);
     if (!res.ok) throw new Error(`email_provider_${res.status}`);
   },
 };

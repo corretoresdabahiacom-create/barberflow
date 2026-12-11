@@ -17,7 +17,7 @@ npx wrangler d1 create naregua-db          # copie o database_id para wrangler.j
 pnpm db:migrate:remote
 npx wrangler secret put TURNSTILE_SECRET_KEY
 ```
-Lembretes por e-mail (opcional, Fase 2): `npx wrangler secret put EMAIL_API_KEY` e definir `EMAIL_FROM` em `vars` (remetente verificado no provedor; o código usa o formato da API do Resend). O cron `*/15 * * * *` já está em `wrangler.jsonc`. Sem esses dois valores o recurso fica inerte. Depois, o proprietário liga em Painel → Automação. **Nunca testado com provedor real.**
+Lembretes por e-mail (opcional, Fase 2): `npx wrangler secret put EMAIL_API_KEY` e definir `EMAIL_FROM` em `vars` (remetente verificado no provedor; o código aceita Brevo (chave `xkeysib-…`, grátis 300/dia, remetente único sem domínio) ou Resend (chave `re_…`, exige domínio)). O cron `*/15 * * * *` já está em `wrangler.jsonc`. Sem esses dois valores o recurso fica inerte. Depois, o proprietário liga em Painel → Automação. **Nunca testado com provedor real.**
 
 Web Push (opcional, Fase 3): `node scripts/gen-vapid.mjs`; `npx wrangler secret put VAPID_PRIVATE_KEY`; `VAPID_PUBLIC_KEY` e `VAPID_SUBJECT` (ex.: `mailto:contato@seudominio.com.br`) em `vars`. O front busca a chave pública pela API — não há variável `VITE_`. **Nunca testado contra FCM/Mozilla/Apple.**
 
