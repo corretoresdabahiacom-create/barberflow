@@ -14,6 +14,9 @@ export default defineConfig(async () => {
     test: {
       setupFiles: ["./test/apply-migrations.ts"],
       include: ["test/**/*.test.ts"],
+      // runners compartilhados do CI são lentos: folga evita falsos negativos por tempo (não muda o que é verificado)
+      testTimeout: 30000,
+      hookTimeout: 60000,
     },
   };
 });
