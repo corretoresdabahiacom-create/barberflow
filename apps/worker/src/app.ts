@@ -95,7 +95,11 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   // Subdomínio próprio de cada barbearia (slug.SITE_BASE_DOMAIN): a raiz "/" mostra o site publicado; o resto (assets, /api, /b/...) é o mesmo app.
   app.use("*", async (c, next) => {
     const slug = siteSubdomain(c.req.header("host"), c.env.SITE_BASE_DOMAIN);
-    if (slug && c.req.method === "GET" && c.req.path === "/") return serveSite(c, slug, true);
+    if (c.req.method === "GET" && c.req.path === "/") {
+      if (slug) return serveSite(c, slug, true);
+      // "/" passa pelo Worker (para reconhecer o subdomínio); nos demais hosts devolve o app normalmente
+      if (c.env.ASSETS) return c.env.ASSETS.fetch(c.req.raw);
+    }
     return next();
   });
   app.get("/s/:slug", (c) => serveSite(c, c.req.param("slug"), false));

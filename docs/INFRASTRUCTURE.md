@@ -80,6 +80,8 @@ Uma vez só (depois vale para todas as barbearias, sem DNS por cliente):
 1. Tenha um domínio (o único custo possível; `workers.dev` não aceita subdomínios curinga) e adicione-o ao Cloudflare (plano gratuito).
 2. DNS do domínio → Add record: tipo **AAAA**, nome `*`, valor `100::`, **Proxied (nuvem laranja)**.
 3. Workers & Pages → barberflow → Settings → Domains & Routes → Add → **Route**: `*.seudominio.com.br/*`, zona do domínio.
-4. Em Variables, crie `SITE_BASE_DOMAIN` = `seudominio.com.br` (sem https), tipo Text.
+4. Peça ao desenvolvedor para preencher `SITE_BASE_DOMAIN` em `apps/worker/wrangler.jsonc` (sem https). **Não** crie essa variável só no painel: o deploy pelo GitHub Actions apaga variáveis do painel que não estão no `wrangler.jsonc` (Secrets não são apagados).
 5. (Se for usar o app no mesmo domínio) adicione também `app.seudominio.com.br` como Custom Domain e o autorize em Firebase Auth → Settings → Authorized domains; coloque-o em `PUBLIC_BASE_URL`.
 SSL: o Universal SSL já cobre `*.seudominio.com.br`. No app, Site da barbearia mostra o endereço novo automaticamente.
+
+Regra geral: valores **secretos** (chaves, tokens) ficam em Settings → Variables and secrets como **Secret**; valores **públicos** (`PUBLIC_BASE_URL`, `SITE_BASE_DOMAIN`, `TURNSTILE_SITE_KEY`) ficam em `wrangler.jsonc`. A rota `/` passa pelo Worker (`run_worker_first`) só para reconhecer subdomínios de barbearias.
