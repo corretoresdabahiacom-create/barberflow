@@ -109,3 +109,5 @@ Decisão: `studio.use` (owner, unit_admin, manager, barber) + `POST /api/orgs/:i
 
 ## ADR-033: Chaves de IA obrigatórias na criação da barbearia
 Ao criar a barbearia, o painel bloqueia as demais telas (para o proprietário) com o passo "Configure a IA da sua barbearia" até haver ao menos um provedor/chave cadastrado (cifrado, por organização, já existente em `ai_providers`); "Concluir" liga a IA e o Monte seu visual. Só é possível pular se o servidor não puder guardar chaves (`AI_KEY_SECRET` ausente). O marcador fica no navegador (`naregua:ai-setup:<orgId>`); é uma regra de fluxo de tela, não uma barreira do servidor, para não impedir uso das demais funções por API.
+
+**Atualização ADR-033**: o passo de chaves de IA vale para TODA barbearia cujo proprietário ainda não cadastrou nenhum provedor (não só as recém-criadas). Quem já tem chave segue direto; "Configurar depois" só existe quando `AI_KEY_SECRET` não está configurado (vale só na sessão).
