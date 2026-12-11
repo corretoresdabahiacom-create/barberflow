@@ -5,12 +5,12 @@ beforeEach(reset);
 // JPEG mínimo válido para o teste (só o cabeçalho importa para a verificação de assinatura)
 const JPG = btoa(String.fromCharCode(0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff, 0xd9));
 
-describe("aparência (5 layouts) por barbearia", () => {
+describe("aparência (6 layouts) por barbearia", () => {
   it("persiste o layout, devolve na página pública, restaura o padrão e preserva logo/slogan", async () => {
     const S = await createShop("tema");
     const o = `/api/orgs/${S.orgId}`;
     expect((await api("GET", `${o}/branding`, { token: S.ownerToken })).body.theme).toBe("premium-dark");
-    for (const t of ["modern-light", "black-red", "elegant-wood", "modern-blue", "premium-dark"]) {
+    for (const t of ["modern-white", "modern-light", "black-red", "elegant-wood", "modern-blue", "premium-dark"]) {
       expect((await api("PUT", `${o}/branding`, { token: S.ownerToken, body: { theme: t } })).status).toBe(200);
       expect((await api("GET", `/api/public/units/${S.slug}`)).body.branding.theme).toBe(t);
     }
@@ -42,6 +42,64 @@ describe("aparência (5 layouts) por barbearia", () => {
     expect((await api("PUT", `/api/orgs/${A.orgId}/branding`, { token: B.ownerToken, body: { theme: "modern-light" } })).status).toBe(404);
     expect((await api("GET", `/api/orgs/${B.orgId}/branding`, { token: B.ownerToken })).body.theme).toBe("premium-dark");
     expect((await api("GET", `/api/orgs/${A.orgId}/branding`, { token: m.token })).body.theme).toBe("black-red");
+  });
+});
+
+describe("aparência pessoal do painel x identidade pública (escopos independentes)", () => {
+  it("tema pessoal não altera a identidade pública da barbearia e vice-versa; persiste e restaura", async () => {
+    const S = await createShop("esc");
+    const o = `/api/orgs/${S.orgId}`;
+    const m = await addStaff(S, "manager");
+    expect((await api("GET", "/api/me/appearance", { token: S.ownerToken })).body).toMatchObject({ saved: false, theme: "premium-dark", custom: null });
+    // administrador escolhe um tema pessoal
+    expect((await api("PUT", "/api/me/appearance", { token: S.ownerToken, body: { theme: "modern-white", custom: { radius: "lg", font: "serif" } } })).status).toBe(200);
+    expect((await api("GET", "/api/me/appearance", { token: S.ownerToken })).body).toMatchObject({ saved: true, theme: "modern-white", custom: { radius: "lg", font: "serif" } });
+    // a página pública e o branding da barbearia seguem intactos
+    expect((await api("GET", `/api/public/units/${S.slug}`)).body.branding.theme).toBe("premium-dark");
+    expect((await api("GET", `${o}/branding`, { token: S.ownerToken })).body.theme).toBe("premium-dark");
+    // outro usuário não herda o tema pessoal
+    expect((await api("GET", "/api/me/appearance", { token: m.token })).body).toMatchObject({ saved: false, theme: "premium-dark" });
+    // identidade pública: só o proprietário; não muda o tema pessoal
+    expect((await api("PUT", `${o}/branding`, { token: S.ownerToken, body: { theme: "elegant-wood" } })).status).toBe(200);
+    expect((await api("PUT", `${o}/branding`, { token: m.token, body: { theme: "black-red" } })).status).toBe(403);
+    expect((await api("GET", `/api/public/units/${S.slug}`)).body.branding.theme).toBe("elegant-wood");
+    expect((await api("GET", "/api/me/appearance", { token: S.ownerToken })).body.theme).toBe("modern-white");
+    // qualquer usuário pode alterar o próprio tema sem permissão administrativa
+    expect((await api("PUT", "/api/me/appearance", { token: m.token, body: { theme: "black-red" } })).status).toBe(200);
+    expect((await api("GET", `/api/public/units/${S.slug}`)).body.branding.theme).toBe("elegant-wood");
+    // restaurar padrão
+    expect((await api("DELETE", "/api/me/appearance", { token: m.token })).status).toBe(200);
+    expect((await api("GET", "/api/me/appearance", { token: m.token })).body).toMatchObject({ saved: false, theme: "premium-dark" });
+    expect((await api("GET", "/api/me/appearance")).status).toBe(401);
+  });
+
+  it("personalização avançada: aceita campos novos e recusa ilegíveis, desconhecidos e temas inválidos", async () => {
+    const S = await createShop("adv");
+    const o = `/api/orgs/${S.orgId}`;
+    const ok = { primary: "#e07a1f", mode: "dark", shadow: "strong", radius: "sm", density: "compact", transparency: "low", font: "system", fontSize: "lg", titleWeight: "bold", textWeight: "medium", cardBg: "#222222", link: "#8ab4ff" };
+    expect((await api("PUT", `${o}/branding`, { token: S.ownerToken, body: { theme: "modern-blue", custom: ok } })).status).toBe(200);
+    expect((await api("GET", `${o}/branding`, { token: S.ownerToken })).body.custom).toMatchObject(ok);
+    // texto ilegível sobre o fundo (cinza escuro sobre quase preto) e botão sem contraste são recusados no painel e na página pública
+    for (const [path, tok] of [[`${o}/branding`, S.ownerToken], ["/api/me/appearance", S.ownerToken]] as const) {
+      const bad = await api("PUT", path, { token: tok, body: { theme: "premium-dark", custom: { text: "#1a1a1a" } } });
+      expect(bad.status).toBe(400); expect(bad.body.error.code).toBe("low_contrast");
+      expect((await api("PUT", path, { token: tok, body: { theme: "modern-white", custom: { background: "#ffffff", text: "#f0f0f0" } } })).status).toBe(400);
+      expect((await api("PUT", path, { token: tok, body: { theme: "modern-white", custom: { button: "#f2f2f2" } } })).status).toBe(400);
+      expect((await api("PUT", path, { token: tok, body: { theme: "neon" } })).status).toBe(400);
+      expect((await api("PUT", path, { token: tok, body: { theme: "modern-white", custom: { sombra: "x" } } })).status).toBe(400);
+    }
+    // as 6 paletas padrão são legíveis por si
+    for (const t of ["premium-dark", "modern-white", "modern-light", "black-red", "elegant-wood", "modern-blue"])
+      expect((await api("PUT", "/api/me/appearance", { token: S.ownerToken, body: { theme: t } })).status).toBe(200);
+  });
+
+  it("isolamento: tema pessoal é por usuário e a identidade pública é por barbearia", async () => {
+    const A = await createShop("isa"); const B = await createShop("isb");
+    await api("PUT", "/api/me/appearance", { token: A.ownerToken, body: { theme: "black-red" } });
+    await api("PUT", `/api/orgs/${A.orgId}/branding`, { token: A.ownerToken, body: { theme: "elegant-wood" } });
+    expect((await api("GET", "/api/me/appearance", { token: B.ownerToken })).body.theme).toBe("premium-dark");
+    expect((await api("GET", `/api/public/units/${B.slug}`)).body.branding.theme).toBe("premium-dark");
+    expect((await api("GET", `/api/orgs/${A.orgId}/branding`, { token: B.ownerToken })).status).toBe(404);
   });
 });
 

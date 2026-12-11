@@ -31,7 +31,7 @@ export const NAV: [string, NavItem[]][] = [
   ["Conta", [
     { to: "plano", label: "Plano", icon: Banknote, tone: "amber", perm: "org.manage" },
     { to: "avisos", label: "Avisos", icon: Bell, tone: "red" },
-    { to: "aparencia", label: "Aparência", icon: Paintbrush, tone: "violet", perm: "org.manage" },
+    { to: "aparencia", label: "Aparência", icon: Paintbrush, tone: "violet" },
     { to: "site", label: "Site da barbearia", short: "Site", icon: Globe, tone: "blue", perm: "org.manage" },
     { to: "personalizar", label: "Personalizar", icon: Palette, tone: "violet" },
     { to: "ajustes", label: "Ajustes", icon: Cog, tone: "slate", perm: "agenda.read" },

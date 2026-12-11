@@ -29,7 +29,7 @@ import { Personalize } from "./Personalize";
 import { Appearance as AppearancePage } from "./Appearance";
 import { SiteBuilder } from "./SiteBuilder";
 import { applyTheme, usePrefs } from "../../lib/prefs";
-import { applyAppearance, onAppearance, type Appearance } from "../../lib/theme";
+import { applyAppearance, loadMine, onAppearance, saveMine, type Appearance } from "../../lib/theme";
 
 const ORG_KEY = "naregua.org";
 const safeGet = () => { try { return localStorage.getItem(ORG_KEY); } catch { return null; } };
@@ -93,10 +93,15 @@ function Panel({ orgs }: { orgs: [string, string][] }) {
 
   const ctx = useMemo(() => units && perms ? { orgId, orgName, units, perms, can: (p: string) => perms.has(p), reloadUnits } : null, [orgId, orgName, units, perms, reloadUnits]);
   const [prefs] = usePrefs(orgId);
-  const [look, setLook] = useState<Appearance | null>(null);
-  useEffect(() => { api<{ accent: string; theme: string; custom: Appearance["custom"] }>(orgPath(orgId, "/branding"), { auth: true }).then((b) => { setLook({ theme: b.theme, custom: b.custom }); }).catch(() => undefined); }, [orgId, loc.pathname === "/app/personalizar"]);
+  // Tema do PAINEL = preferência pessoal do usuário (independente da identidade pública da barbearia).
+  const [look, setLook] = useState<Appearance | null>(() => loadMine() ?? null);
+  useEffect(() => {
+    api<{ saved: boolean; theme: string; custom: Appearance["custom"] }>("/me/appearance", { auth: true })
+      .then((b) => { const a = b.saved ? { theme: b.theme, custom: b.custom } : null; saveMine(a); setLook(a); }).catch(() => undefined);
+  }, []);
   useEffect(() => onAppearance(setLook), []);
-  useEffect(() => { applyAppearance(look); return () => applyAppearance(null); }, [look]);
+  useEffect(() => { applyAppearance(look); }, [look]);
+  useEffect(() => () => applyAppearance(null), []);
   useEffect(() => { applyTheme(prefs.accent, prefs.density); return () => applyTheme(undefined, "comfortable"); }, [prefs.accent, prefs.density]);
   const visible = (p?: string) => !p || perms?.has(p) || (p === "agenda.read" && (perms?.has("agenda.read_own") || perms?.has("agenda.read")));
   const keep = (i: NavItem) => visible(i.perm) && (!prefs.hidden.includes(i.to) || i.to === "personalizar" || i.to === "inicio");

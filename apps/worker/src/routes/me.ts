@@ -5,6 +5,7 @@ import { requireAuth, type AppEnv } from "../auth/middleware";
 import { cancelAppointment, createAppointment, getAppointment, rescheduleAppointment, type UnitRow } from "../domain/booking";
 import { audit } from "../lib/audit";
 import { HttpError, notFound, parseBody } from "../lib/http";
+import { appearanceOf, assertLegible, customSchema, themeSchema } from "../lib/appearance";
 import { isoNow, newId } from "../lib/util";
 import { meExtraRoutes } from "./meExtra";
 import { loadPublicUnit } from "./public";
@@ -13,6 +14,27 @@ import { styleRoutes } from "./style";
 export const meRoutes = new Hono<AppEnv>();
 meRoutes.use("*", requireAuth);
 meRoutes.route("/", styleRoutes);
+
+// Tema PESSOAL do painel: independente da identidade pública da barbearia (org_branding) e restrito ao próprio usuário.
+meRoutes.get("/appearance", async (c) => {
+  const r = await c.env.DB.prepare("SELECT theme, custom FROM user_appearance WHERE user_id = ?").bind(c.get("user").id).first<{ theme: string; custom: string | null }>();
+  c.header("Cache-Control", "no-store");
+  return c.json({ saved: !!r, ...appearanceOf(r) });
+});
+meRoutes.put("/appearance", async (c) => {
+  const user = c.get("user");
+  const b = await parseBody(c, z.object({ theme: themeSchema, custom: customSchema.nullable().optional() }).strict());
+  assertLegible(b.theme, b.custom ?? null);
+  await c.env.DB.prepare(
+    `INSERT INTO user_appearance (user_id, theme, custom, updated_at) VALUES (?, ?, ?, ?)
+     ON CONFLICT(user_id) DO UPDATE SET theme = excluded.theme, custom = excluded.custom, updated_at = excluded.updated_at`,
+  ).bind(user.id, b.theme, b.custom ? JSON.stringify(b.custom) : null, isoNow(c.get("deps").now())).run();
+  return c.json({ ok: true });
+});
+meRoutes.delete("/appearance", async (c) => {
+  await c.env.DB.prepare("DELETE FROM user_appearance WHERE user_id = ?").bind(c.get("user").id).run();
+  return c.json({ ok: true });
+});
 
 /**
  * Convites pendentes viram vínculos ativos e registros de cliente com o MESMO e-mail

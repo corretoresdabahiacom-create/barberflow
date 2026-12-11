@@ -4,6 +4,10 @@ import { BrowserRouter } from "react-router-dom";
 import { App } from "./App";
 import { AuthProvider } from "./lib/auth";
 import "./styles.css";
+import { applyAppearance, isPublicPath } from "./lib/theme";
+
+// abre já com o tema pessoal salvo neste aparelho (páginas públicas usam a identidade da barbearia)
+if (!isPublicPath(location.pathname)) applyAppearance(null);
 
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
   window.addEventListener("load", () => {

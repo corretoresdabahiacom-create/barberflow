@@ -41,3 +41,7 @@ Arquivos numerados em `apps/worker/migrations/`. Local: `pnpm --filter @naregua/
 
 ### Migração 0009
 `org_branding.theme` (5 ids, padrão premium-dark) e `org_branding.custom` (JSON ≤ 600). Tabelas `org_sites` (organization_id PK, slug UNIQUE, status draft|published, draft, published, published_at) e `site_images` (id, organization_id, kind banner|gallery, mime, data base64). Todas com `organization_id` e cobertas pelo teste estático de tenant.
+
+## Migração 0010 — aparência em dois escopos
+- `org_branding` recriada: `theme` (qualquer id válido na API, 1–40 caracteres) e `custom` (JSON ≤ 1500). Identidade pública da barbearia.
+- `user_appearance(user_id PK, theme, custom, updated_at)`: tema pessoal do painel. Não é tabela de tenant.

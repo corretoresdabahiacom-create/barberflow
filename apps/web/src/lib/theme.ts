@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import type { CustomAppearance } from "@naregua/shared";
+import { contrastRatio, effectiveTheme, onColor, themeInfo, type CustomAppearance } from "@naregua/shared";
 
 export interface Appearance { theme: string; custom: CustomAppearance | null }
 const clamp = (n: number) => Math.max(0, Math.min(255, Math.round(n)));
@@ -11,40 +11,72 @@ export function shade(hex: string, t: number): string {
   const to = t >= 0 ? 255 : 0, k = Math.abs(t);
   return toHex([r + (to - r) * k, g + (to - g) * k, b + (to - b) * k]);
 }
-/** Texto legível sobre uma cor de botão: escuro ou branco conforme a luminância. */
-export function onColor(hex: string): string {
-  const [r, g, b] = rgb(hex);
-  return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? "#14110f" : "#ffffff";
-}
+const isDark = (hex: string) => contrastRatio(hex, "#000000") > contrastRatio(hex, "#ffffff");
+export { onColor };
 
-/** Atributos e variáveis CSS de um layout + personalização. Servem para o <html> (app) ou para um contêiner (prévia/site). */
+/**
+ * Tokens de um tema + personalização -> atributos (data-*) e variáveis CSS.
+ * Único ponto que traduz a configuração em estilo: componentes só usam variáveis, sem condicionais por tema.
+ * Serve para o <html> (app) ou para um contêiner (prévia, página pública).
+ */
 export function themeProps(a: Appearance | null | undefined): { attrs: Record<string, string>; style: CSSProperties } {
-  const theme = a?.theme ?? "premium-dark";
   const c = a?.custom ?? {};
+  const theme = effectiveTheme(a?.theme ?? "premium-dark", c);
+  const t = themeInfo(theme);
   const attrs: Record<string, string> = { "data-theme": theme };
-  if (c.cards && c.cards !== "glass") attrs["data-cards"] = c.cards;
-  if (c.menu && c.menu !== "glass") attrs["data-menu"] = c.menu;
-  if (c.buttons && c.buttons !== "rounded") attrs["data-btn"] = c.buttons;
-  const style: Record<string, string> = {};
-  if (c.primary) { style["--color-amber"] = c.primary; style["--color-amber-dark"] = shade(c.primary, -0.2); style["--a1"] = shade(c.primary, 0.25); style["--a2"] = c.primary; style["--a3"] = shade(c.primary, -0.15); }
-  if (c.secondary) style["--sec"] = c.secondary;
-  if (c.button) { style["--btn-a"] = shade(c.button, 0.2); style["--btn-b"] = c.button; style["--color-ink"] = onColor(c.button); }
-  return { attrs, style: style as CSSProperties };
+  const set = (k: string, v: string | undefined, def: string) => { if (v && v !== def) attrs[k] = v; };
+  set("data-cards", c.cards, "glass"); set("data-menu", c.menu, "glass"); set("data-btn", c.buttons, "rounded");
+  set("data-shadow", c.shadow, "soft"); set("data-radius", c.radius, "md"); set("data-spacing", c.density, "comfortable");
+  set("data-glass", c.transparency, "normal"); set("data-font", c.font, "inter"); set("data-fs", c.fontSize, "md");
+  set("data-tw", c.titleWeight, "semibold"); set("data-xw", c.textWeight, "normal");
+
+  const s: Record<string, string> = {};
+  if (c.primary) { s["--color-amber"] = c.primary; s["--color-amber-dark"] = shade(c.primary, -0.2); s["--a1"] = shade(c.primary, 0.25); s["--a2"] = c.primary; s["--a3"] = shade(c.primary, -0.15); }
+  if (c.accent) s["--a1"] = c.accent;
+  if (c.secondary) s["--sec"] = c.secondary;
+  const bg = c.background ?? t.bg;
+  if (c.background) s["--page-bg"] = c.background;
+  if (c.surface) { s["--color-coal"] = c.surface; s["--bar-bg"] = `color-mix(in srgb, ${c.surface} 90%, transparent)`; s["--field-bg"] = c.surface; }
+  if (c.cardBg) {
+    s["--color-panel"] = c.cardBg; s["--glass-1"] = c.cardBg; s["--glass-2"] = c.cardBg;
+    s["--color-elev"] = shade(c.cardBg, isDark(c.cardBg) ? 0.06 : -0.04);
+  }
+  if (c.text) { s["--color-cream"] = c.text; s["--color-mute"] = `color-mix(in srgb, ${c.text} 66%, ${bg})`; s["--color-faint"] = `color-mix(in srgb, ${c.text} 42%, ${bg})`; s["--w"] = rgb(c.text).join(" "); }
+  if (c.borders) s["--color-line"] = c.borders;
+  if (c.link) s["--color-info"] = c.link;
+  const btn = c.button ?? c.primary;
+  if (c.button) { s["--btn-a"] = shade(c.button, 0.2); s["--btn-b"] = c.button; }
+  if (btn) s["--color-ink"] = onColor(btn);
+  return { attrs, style: s as CSSProperties };
 }
 
-const MANAGED = ["data-theme", "data-cards", "data-menu", "data-btn"];
-const VARS = ["--color-amber", "--color-amber-dark", "--a1", "--a2", "--a3", "--sec", "--btn-a", "--btn-b", "--color-ink"];
-/** Aplica o layout ao app inteiro, na hora (sem recarregar). */
+const MANAGED = ["data-theme", "data-cards", "data-menu", "data-btn", "data-shadow", "data-radius", "data-spacing", "data-glass", "data-font", "data-fs", "data-tw", "data-xw"];
+/** Toda variável que themeProps pode definir: limpas antes de cada aplicação, para nunca sobrar cor do tema anterior. */
+const VARS = ["--color-amber", "--color-amber-dark", "--a1", "--a2", "--a3", "--sec", "--page-bg", "--color-coal", "--bar-bg", "--field-bg", "--color-panel", "--glass-1", "--glass-2", "--color-elev", "--color-cream", "--color-mute", "--color-faint", "--w", "--color-line", "--color-info", "--btn-a", "--btn-b", "--color-ink"];
+
+/** Aplica um tema ao app inteiro (<html>), na hora e sem recarregar. `null` volta ao tema pessoal salvo neste aparelho. */
 export function applyAppearance(a: Appearance | null | undefined): void {
+  const next = a === null ? loadMine() : a;
   const r = document.documentElement;
   for (const k of MANAGED) r.removeAttribute(k);
   for (const v of VARS) r.style.removeProperty(v);
-  const { attrs, style } = themeProps(a);
+  const { attrs, style } = themeProps(next);
   for (const [k, v] of Object.entries(attrs)) r.setAttribute(k, v);
   for (const [k, v] of Object.entries(style as Record<string, string>)) r.style.setProperty(k, v);
-  const bg = a?.theme === "modern-light" ? "#f4f5f7" : a?.theme === "black-red" ? "#0b0b0c" : a?.theme === "elegant-wood" ? "#21160f" : a?.theme === "modern-blue" ? "#0f172a" : "#090b0a";
+  const bg = next?.custom?.background ?? themeInfo(attrs["data-theme"]).bg;
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bg);
 }
+
+// ---- Tema pessoal do painel (por usuário; cópia local para abrir já com o tema certo, antes da API responder) ----
+const MINE_KEY = "naregua:my-appearance";
+export function loadMine(): Appearance | undefined {
+  try { const v = localStorage.getItem(MINE_KEY); return v ? (JSON.parse(v) as Appearance) : undefined; } catch { return undefined; }
+}
+export function saveMine(a: Appearance | null): void {
+  try { if (a) localStorage.setItem(MINE_KEY, JSON.stringify(a)); else localStorage.removeItem(MINE_KEY); } catch { /* sem armazenamento: só não abre já com o tema */ }
+}
+/** Páginas públicas (agendamento e site) usam a identidade da barbearia, nunca o tema pessoal. */
+export const isPublicPath = (p: string) => /^\/(b|s)\//.test(p);
 
 const EVT = "naregua:appearance";
 export function announceAppearance(a: Appearance): void { window.dispatchEvent(new CustomEvent(EVT, { detail: a })); }

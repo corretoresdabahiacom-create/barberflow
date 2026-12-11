@@ -7,10 +7,10 @@ export function Button({ variant = "primary", className = "", ...p }: ButtonHTML
     ghost: "bg-[var(--color-elev)] text-cream hover:brightness-125 border border-line",
     danger: "bg-bad text-ink hover:brightness-110 font-semibold",
   }[variant];
-  return <button {...p} className={`btn min-h-11 rounded-[12px] px-4 py-2 text-sm transition duration-200 active:scale-[.98] disabled:opacity-50 disabled:cursor-not-allowed ${v} ${className}`} />;
+  return <button {...p} className={`btn min-h-11 rounded-[var(--r-btn)] px-4 py-2 text-sm transition duration-200 active:scale-[.98] disabled:opacity-50 disabled:cursor-not-allowed ${v} ${className}`} />;
 }
 
-const field = "w-full min-h-11 rounded-[10px] border border-line bg-[var(--field-bg)] px-3.5 py-2 text-cream placeholder:text-faint transition-colors focus:border-amber focus:outline-none focus:ring-2 focus:ring-amber/30";
+const field = "w-full min-h-11 rounded-[var(--r-field)] border border-line bg-[var(--field-bg)] px-3.5 py-2 text-cream placeholder:text-faint transition-colors focus:border-amber focus:outline-none focus:ring-2 focus:ring-amber/30";
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <label className="block space-y-1">
