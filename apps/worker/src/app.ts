@@ -41,7 +41,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   const small = bodyLimit({ maxSize: 64 * 1024, onError: (c) => c.json({ error: { code: "payload_too_large", message: "Corpo da requisição grande demais" } }, 413) });
   const img = bodyLimit({ maxSize: 256 * 1024, onError: (c) => c.json({ error: { code: "payload_too_large", message: "Imagem grande demais" } }, 413) });
   const photo = bodyLimit({ maxSize: 2 * 1024 * 1024, onError: (c) => c.json({ error: { code: "payload_too_large", message: "Foto grande demais" } }, 413) });
-  app.use("/api/*", (c, next) => (c.req.method === "POST" && /^\/api\/me\/units\/[^/]+\/style$/.test(c.req.path) ? photo(c, next) : c.req.method === "POST" && /^\/api\/orgs\/[^/]+\/site\/images$/.test(c.req.path) ? img(c, next) : small(c, next)));
+  app.use("/api/*", (c, next) => (c.req.method === "POST" && (/^\/api\/me\/units\/[^/]+\/style$/.test(c.req.path) || /^\/api\/orgs\/[^/]+\/studio\/analyze$/.test(c.req.path)) ? photo(c, next) : c.req.method === "POST" && /^\/api\/orgs\/[^/]+\/site\/images$/.test(c.req.path) ? img(c, next) : small(c, next)));
 
   app.get("/api/health", (c) => c.json({ ok: true, app: c.env.APP_NAME, env: c.env.ENVIRONMENT }));
   app.route("/api/public/sites", publicSiteRoutes);

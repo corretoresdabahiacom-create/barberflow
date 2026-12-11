@@ -20,6 +20,7 @@ Fonte única: `packages/shared/src/permissions.ts`. O Worker autoriza; o front s
 | chat.read / write (conversas da unidade) | ✔ | ✔ | ✔ | |
 | marketing.manage (campanhas; de organização) | ✔ | | | |
 | ai.use (sugestões de IA; campanha exige também marketing.manage, descrição exige catalog.write) | ✔ | ✔ | ✔ | |
+| studio.use (Estúdio: foto do cliente → corte/cor/barba; exige IA e "Monte seu visual" ligados) | ✔ | ✔ | ✔ | ✔ |
 | IA: ligar/cota, resumo com IA, plano da organização, rede/franquia (`org.manage`) | ✔ | | | |
 | Ligar a vitrine pública da unidade (`unit.manage`) | ✔ | ✔ própria | | |
 | Regras de comissão, produtos (catálogo), fidelidade/lembretes (`/automation`), fila de e-mails | ✔ (`org.manage`) | | | |

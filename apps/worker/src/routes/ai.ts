@@ -85,7 +85,7 @@ aiRoutes.put("/ai/settings", async (c) => {
  * Reserva 1 uso da cota de forma atômica (INSERT condicional): chamadas simultâneas não passam do limite.
  * Falha do provedor devolve a reserva (status `error` não conta).
  */
-async function withAi<T>(c: import("hono").Context<AppEnv>, feature: Feature, run: () => Promise<{ value: T; provider: string }>): Promise<T> {
+export async function withAi<T>(c: import("hono").Context<AppEnv>, feature: Feature, run: () => Promise<{ value: T; provider: string }>): Promise<T> {
   return withAiFor(c, c.get("org").id, feature, run);
 }
 

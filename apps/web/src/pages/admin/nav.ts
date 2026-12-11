@@ -1,4 +1,4 @@
-import { Banknote, BarChart3, Bell, Brain, CalendarDays, Contact, Crown, Gauge, KeyRound, LayoutDashboard, Megaphone, MessageCircle, Network, Package, Palette, Paintbrush, Globe, ReceiptText, Scissors, Settings as Cog, Sparkles, Wallet, Workflow, type LucideIcon } from "lucide-react";
+import { Banknote, BarChart3, Bell, Brain, Camera, CalendarDays, Contact, Crown, Gauge, KeyRound, LayoutDashboard, Megaphone, MessageCircle, Network, Package, Palette, Paintbrush, Globe, ReceiptText, Scissors, Settings as Cog, Sparkles, Wallet, Workflow, type LucideIcon } from "lucide-react";
 import type { Tone } from "../../components/Ico";
 
 export interface NavItem { to: string; label: string; short?: string; icon: LucideIcon; tone: Tone; perm?: string }
@@ -6,6 +6,7 @@ export const NAV: [string, NavItem[]][] = [
   ["Principal", [
     { to: "inicio", label: "Início", icon: LayoutDashboard, tone: "amber" },
     { to: "agenda", label: "Agenda", icon: CalendarDays, tone: "blue" },
+    { to: "estudio", label: "Estúdio", icon: Camera, tone: "violet", perm: "studio.use" },
     { to: "comandas", label: "Comandas", icon: ReceiptText, tone: "amber", perm: "agenda.read" },
     { to: "conversas", label: "Conversas", short: "Chat", icon: MessageCircle, tone: "green", perm: "chat.read" },
     { to: "clientes", label: "Clientes", icon: Contact, tone: "violet", perm: "customer.read" },

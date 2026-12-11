@@ -27,6 +27,7 @@ import { Club } from "./Club";
 import { Comandas } from "./Comandas";
 import { Personalize } from "./Personalize";
 import { Appearance as AppearancePage } from "./Appearance";
+import { Studio } from "./Studio";
 import { SiteBuilder } from "./SiteBuilder";
 import { applyTheme, usePrefs } from "../../lib/prefs";
 import { applyAppearance, loadMine, onAppearance, saveMine, type Appearance } from "../../lib/theme";
@@ -157,6 +158,7 @@ function Panel({ orgs }: { orgs: [string, string][] }) {
             <Route path="clube" element={<Club />} />
             <Route path="personalizar" element={<Personalize />} />
             <Route path="aparencia" element={<AppearancePage />} />
+            <Route path="estudio" element={<Studio />} />
             <Route path="site" element={<SiteBuilder />} />
             <Route path="financeiro" element={<Finance />} />
             <Route path="estoque" element={<Stock />} />

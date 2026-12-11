@@ -103,3 +103,6 @@ Decisão: o layout padrão passa a seguir a paleta oficial (fundo #090B0A, super
 - **Legibilidade**: `checkAppearance` (shared) é usado no cliente (aviso/bloqueio) e no servidor (400 `low_contrast`): texto 4,5:1 sobre fundo/cartões/superfícies, destaques 3:1, texto do botão sempre ≥4,5:1 (`onColor`).
 - **Migração 0010**: recria `org_branding` sem o CHECK fixo da lista de temas (validação no zod) e com limite maior para `custom`; cria `user_appearance`. Sem Supabase/RLS: o banco é D1; o isolamento é por `organization_id` (org) e `user_id` (pessoal).
 - **Desvios do briefing**: cinza secundário do Modern White #667080 (o #737B87 pedido dava 4,1:1 < AA); botões primários usam tom um pouco mais escuro do destaque para o texto branco passar 4,5:1; imagem de fundo não implementada.
+
+## ADR-032: Estúdio do profissional (IA sobre foto do cliente)
+Decisão: `studio.use` (owner, unit_admin, manager, barber) + `POST /api/orgs/:id/studio/analyze`, reaproveitando `withAi` (cota/consentimento/gate `style_enabled`) e a cadeia de provedores com visão. Tom de pele é entrada do profissional ou descrição visual só para contraste; sem inferir raça/etnia. Provedor usado é devolvido, mostrado e auditado. Simulação visual (foto editada) do repositório Style não foi incorporada por custo; fica como evolução se houver modelo de imagem gratuito.

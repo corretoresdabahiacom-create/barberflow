@@ -52,6 +52,7 @@ export function StyleAdvisor() {
   const [photo, setPhoto] = useState<string | null>(null);
   const [look, setLook] = useState<Look | null>(null);
   const [cam, setCam] = useState(false);
+  const [aiName, setAiName] = useState("");
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const loggedIn = !!auth.user;
@@ -93,8 +94,8 @@ export function StyleAdvisor() {
   }
   async function go() {
     if (!photo) return;
-    const r = await run(() => api<{ look: Look }>(`/me/units/${slug}/style`, { method: "POST", auth: true, body: { photo, occasion, vibe, consent: true, adult: true } }));
-    if (r) { setLook(r.look); setPhoto(null); window.scrollTo({ top: 0, behavior: "smooth" }); }
+    const r = await run(() => api<{ look: Look; ai?: { provider: string } }>(`/me/units/${slug}/style`, { method: "POST", auth: true, body: { photo, occasion, vibe, consent: true, adult: true } }));
+    if (r) { setLook(r.look); setAiName(r.ai?.provider ?? ""); setPhoto(null); window.scrollTo({ top: 0, behavior: "smooth" }); }
   }
   async function share() {
     if (!look) return;
@@ -197,7 +198,7 @@ export function StyleAdvisor() {
               <Button onClick={share}>Compartilhar</Button>
               <Button variant="ghost" onClick={() => setLook(null)}>Refazer</Button>
             </div>
-            <p className="text-xs text-mute">Sugestão gerada por IA; sua foto não foi guardada. É uma inspiração: converse com seu barbeiro.</p>
+            <p className="text-xs text-mute">Sugestão gerada por IA{aiName ? ` (${aiName})` : ""}; sua foto não foi guardada. É uma inspiração: converse com seu barbeiro.</p>
           </div>
         )}
       </div>

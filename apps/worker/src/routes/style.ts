@@ -49,17 +49,20 @@ styleRoutes.post("/units/:slug/style", async (c) => {
   const names = results.map((r) => r.name);
   const p = { ...stylePrompt(b.occasion, b.vibe, names, b.notes), images: [{ mime: img.mime, data: b.photo }] };
 
+  let used = "";
   const look = await withAiFor(c, orgId, "style_advice", async () => {
     const res = await generateForOrg(c, orgId, p);
     const parsed = parseStyle(res.text, names);
     if (parsed === "no_face") throw new HttpError(422, "no_face", "Não consegui ver seu rosto e cabelo. Tire a foto de frente, com boa luz.");
     if (!parsed) throw new Error("bad_output");
+    used = res.provider;
     return { value: parsed, provider: res.provider };
   });
   await audit(c.env.DB, { orgId, actorUserId: user.id, action: "style.generated", entity: "style_advice", entityId: unit.id, details: { occasion: b.occasion, vibe: b.vibe, consent: true }, now: isoNow(c.get("deps").now()) });
   c.header("Cache-Control", "no-store");
   return c.json({
     look,
-    note: "Sugestão gerada por IA a partir da sua foto, que não foi guardada. É uma inspiração: converse com seu barbeiro.",
+    ai: { provider: used },
+    note: `Sugestão gerada por IA (${used}) a partir da sua foto, que não foi guardada. É uma inspiração: converse com seu barbeiro.`,
   });
 });
