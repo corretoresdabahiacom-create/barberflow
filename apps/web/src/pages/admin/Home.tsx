@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { CalendarPlus, Receipt, Share2, Users } from "lucide-react";
 import { formatBRL } from "@naregua/shared";
 import { Button, Notice, Spinner } from "../../components/ui";
 import { api, errMsg } from "../../lib/api";
@@ -59,6 +60,7 @@ export function Home() {
   const todays = useMemo(() => live.filter((a) => dayKey(a.starts_at, tz) === today), [live, tz, today]);
   const upcoming = useMemo(() => todays.filter((a) => a.status !== "completed" && Date.parse(a.ends_at) > Date.now()), [todays]);
   const next = upcoming[0];
+  const doneToday = todays.filter((a) => a.status === "completed").length;
   const expected = todays.reduce((s, a) => s + a.total_cents, 0);
   const hourNow = hourOf(new Date().toISOString(), tz);
   const hours = Array.from({ length: 14 }, (_, i) => 7 + i);
@@ -93,26 +95,50 @@ export function Home() {
     <div className="space-y-4">
       {err && <Notice kind="error">{err}</Notice>}
 
-      <section className="sky relative overflow-hidden rounded-[2rem] p-6 text-center">
+      <section className="sky rise overflow-hidden rounded-[2rem] p-5">
         <div className="relative z-10">
-          <p className="text-sm font-medium tracking-wide text-cream/90">{orgName}{units.length > 1 ? ` · ${unit.name}` : ""}</p>
-          <p className="mt-0.5 text-xs text-cream/75">{greeting(tz)}, {firstName}</p>
+          <div className="flex items-center justify-between gap-3">
+            <span className="chip !min-h-8 truncate">{orgName}{units.length > 1 ? ` · ${unit.name}` : ""}</span>
+            <span className="chip !min-h-8">{new Intl.DateTimeFormat("pt-BR", { weekday: "short", day: "2-digit", month: "short", timeZone: tz }).format(new Date()).replace(/\./g, "")}</span>
+          </div>
+          <h1 className="mt-4 text-[1.7rem] font-extrabold leading-tight tracking-tight text-cream">{greeting(tz)}, {firstName}</h1>
+          <p className="text-sm text-cream/75">{todays.length ? "Seu dia em um olhar." : "Dia livre por enquanto."}</p>
           {appts === null ? <div className="py-10"><Spinner /></div> : (
             <>
-              <p className="mt-2 text-[6.5rem] font-extralight leading-none tracking-tighter text-cream">{todays.length}</p>
-              <p className="text-lg text-cream/90">{todays.length === 1 ? "agendamento hoje" : "agendamentos hoje"}</p>
-              <p className="mt-1 text-sm text-cream/85">
-                {next ? <>Próximo às <b className="font-semibold text-cream">{fmtTime(next.starts_at, tz)}</b> · {next.customer_name} · {next.professional_name}</> : todays.length ? "Todos os atendimentos de hoje já passaram" : "Nenhum horário marcado ainda"}
-              </p>
-              <div className="mt-3 flex items-center justify-center gap-4 text-sm text-cream/90">
-                <span>Previsto <b className="font-semibold text-cream">{formatBRL(expected)}</b></span>
-                <span className="h-3 w-px bg-cream/30" />
-                <span>Concluídos <b className="font-semibold text-cream">{todays.filter((a) => a.status === "completed").length}</b></span>
+              <div className="mt-4 flex items-center justify-between gap-4">
+                <div>
+                  <p className="text-[5.5rem] font-extralight leading-[0.9] tracking-tighter text-cream">{todays.length}</p>
+                  <p className="mt-1 text-base text-cream/90">{todays.length === 1 ? "agendamento hoje" : "agendamentos hoje"}</p>
+                </div>
+                <div className="ring" style={{ "--p": todays.length ? Math.round((doneToday / todays.length) * 100) : 0 } as React.CSSProperties} role="img" aria-label={`${doneToday} de ${todays.length} concluídos`}>
+                  <span><b className="block text-xl font-bold text-cream">{doneToday}<span className="text-xs font-medium text-mute">/{todays.length}</span></b><span className="!block !bg-transparent text-[0.62rem] uppercase tracking-wider text-mute">feitos</span></span>
+                </div>
+              </div>
+              <div className="glass-sm mt-4 flex items-center gap-3 p-3">
+                <span className="tile tile-amber h-11 min-w-14 px-1.5 text-[0.8rem] font-extrabold tabular-nums">{next ? fmtTime(next.starts_at, tz) : "—"}</span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[0.68rem] font-semibold uppercase tracking-wider text-mute">Próximo atendimento</p>
+                  <p className="truncate text-sm font-semibold text-cream">{next ? next.customer_name : todays.length ? "Todos os atendimentos de hoje já passaram" : "Nenhum horário marcado ainda"}</p>
+                  {next && <p className="truncate text-xs text-mute">com {next.professional_name} · {next.duration_min} min</p>}
+                </div>
+                {!next && <Link to="/app/agenda" className="chip">Agenda</Link>}
+              </div>
+              <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                <div className="glass-sm px-2 py-2.5"><p className="text-[0.65rem] uppercase tracking-wider text-mute">Previsto</p><p className="mt-0.5 text-sm font-bold text-cream">{formatBRL(expected)}</p></div>
+                <div className="glass-sm px-2 py-2.5"><p className="text-[0.65rem] uppercase tracking-wider text-mute">Concluídos</p><p className="mt-0.5 text-sm font-bold text-cream">{doneToday}</p></div>
+                <div className="glass-sm px-2 py-2.5"><p className="text-[0.65rem] uppercase tracking-wider text-mute">Em 7 dias</p><p className="mt-0.5 text-sm font-bold text-cream">{live.length}</p></div>
               </div>
             </>
           )}
         </div>
       </section>
+
+      <nav className="grid grid-cols-4 gap-2" aria-label="Atalhos">
+        <Link to="/app/agenda" className="glass-sm qa"><span className="tile tile-amber size-10"><CalendarPlus size={20} /></span>Agenda</Link>
+        <Link to="/app/comandas" className="glass-sm qa"><span className="tile tile-green size-10"><Receipt size={20} /></span>Comandas</Link>
+        <Link to="/app/clientes" className="glass-sm qa"><span className="tile tile-blue size-10"><Users size={20} /></span>Clientes</Link>
+        <button type="button" onClick={share} className="glass-sm qa"><span className="tile tile-violet size-10"><Share2 size={20} /></span>{copied ? "Copiado ✓" : "Compartilhar"}</button>
+      </nav>
 
       {show("setup") && (loadingSetup ? null : !allDone) && (
         <section className="glass space-y-3 p-4">
@@ -133,29 +159,30 @@ export function Home() {
       )}
 
       {show("hours") && <section className="glass p-4">
-        <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-mute">Hoje, hora a hora</h2>
+        <div className="mb-3 flex items-center justify-between"><h2 className="text-xs font-semibold uppercase tracking-wider text-mute">Hoje, hora a hora</h2><span className="text-xs text-mute">{todays.length} no dia</span></div>
         <div className="relative -mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
-          {hours.map((h) => { const n = perHour.get(h) ?? 0; return (
-            <div key={h} ref={h === hourNow ? nowRef : undefined} className={`flex w-14 shrink-0 flex-col items-center gap-1.5 rounded-2xl py-2 ${h === hourNow ? "bg-white/10 ring-1 ring-white/15" : ""}`}>
-              <span className="text-xs text-mute">{h === hourNow ? "Agora" : `${String(h).padStart(2, "0")}h`}</span>
-              <span className={`grid size-8 place-items-center rounded-full text-sm font-semibold ${n ? "bg-gradient-to-b from-[var(--a1)] to-[var(--a3)] text-ink" : "bg-white/5 text-mute/60"}`}>{n || "·"}</span>
+          {hours.map((h) => { const n = perHour.get(h) ?? 0; const maxH = Math.max(1, ...hours.map((x) => perHour.get(x) ?? 0)); const now = h === hourNow; return (
+            <div key={h} ref={now ? nowRef : undefined} className={`flex w-12 shrink-0 flex-col items-center gap-1.5 rounded-2xl px-1 py-2 ${now ? "glass-sm" : ""}`}>
+              <span className={`text-[0.7rem] ${now ? "font-semibold text-cream" : "text-mute"}`}>{now ? "Agora" : `${String(h).padStart(2, "0")}h`}</span>
+              <span className="hbar h-16"><i style={{ height: n ? `${Math.max(22, (n / maxH) * 100)}%` : "0%" }} /></span>
+              <span className={`text-xs tabular-nums ${n ? "font-bold text-cream" : "text-mute/50"}`}>{n || "·"}</span>
             </div>
           ); })}
         </div>
       </section>}
 
       {show("week") && <section className="glass p-4">
-        <h2 className="mb-1 text-xs font-semibold uppercase tracking-wider text-mute">Próximos 7 dias</h2>
-        <ul className="divide-y divide-white/10">
+        <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-mute">Próximos 7 dias</h2>
+        <div className="grid grid-cols-7 gap-1.5">
           {days.map((d, i) => { const n = perDay.get(d) ?? 0; const wd = WEEK[new Date(`${d}T12:00:00Z`).getUTCDay()]!; return (
-            <li key={d} className="flex items-center gap-3 py-2.5">
-              <span className="w-14 text-sm capitalize text-cream">{i === 0 ? "Hoje" : wd}</span>
-              <span className="w-8 text-xs text-mute">{d.slice(8)}/{d.slice(5, 7)}</span>
-              <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10"><span className="block h-full rounded-full bg-gradient-to-r from-[var(--a1)] to-[var(--a3)]" style={{ width: `${n ? Math.max(8, (n / maxDay) * 100) : 0}%` }} /></span>
-              <span className="w-6 text-right text-sm tabular-nums text-cream">{n}</span>
-            </li>
+            <Link to="/app/agenda" key={d} className={`flex flex-col items-center gap-1.5 rounded-2xl px-0.5 py-2 ${i === 0 ? "glass-sm" : ""}`}>
+              <span className={`text-[0.68rem] capitalize ${i === 0 ? "font-semibold text-cream" : "text-mute"}`}>{wd}</span>
+              <span className="text-sm font-semibold tabular-nums text-cream">{d.slice(8)}</span>
+              <span className="hbar h-14 !w-2.5"><i style={{ height: n ? `${Math.max(14, (n / maxDay) * 100)}%` : "0%" }} /></span>
+              <span className={`text-xs tabular-nums ${n ? "font-bold text-cream" : "text-mute/50"}`}>{n}</span>
+            </Link>
           ); })}
-        </ul>
+        </div>
       </section>}
 
       {show("counts") && <div className="grid grid-cols-2 gap-3">
