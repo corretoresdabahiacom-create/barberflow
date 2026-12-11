@@ -8,6 +8,8 @@ import { HttpError } from "./lib/http";
 import { meRoutes } from "./routes/me";
 import { orgRoutes } from "./routes/orgs";
 import { platformRoutes } from "./routes/platform";
+import { loadPublishedSite, publicSiteRoutes } from "./routes/publicSite";
+import { buildSiteData } from "./domain/site";
 import { publicRoutes } from "./routes/public";
 
 export function createApp(deps: AppDeps): Hono<AppEnv> {
@@ -37,14 +39,41 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   );
   // 64 KB em tudo; só a rota de foto do "Monte seu visual" aceita ~2 MB (foto já reduzida no navegador).
   const small = bodyLimit({ maxSize: 64 * 1024, onError: (c) => c.json({ error: { code: "payload_too_large", message: "Corpo da requisição grande demais" } }, 413) });
+  const img = bodyLimit({ maxSize: 256 * 1024, onError: (c) => c.json({ error: { code: "payload_too_large", message: "Imagem grande demais" } }, 413) });
   const photo = bodyLimit({ maxSize: 2 * 1024 * 1024, onError: (c) => c.json({ error: { code: "payload_too_large", message: "Foto grande demais" } }, 413) });
-  app.use("/api/*", (c, next) => (c.req.method === "POST" && /^\/api\/me\/units\/[^/]+\/style$/.test(c.req.path) ? photo(c, next) : small(c, next)));
+  app.use("/api/*", (c, next) => (c.req.method === "POST" && /^\/api\/me\/units\/[^/]+\/style$/.test(c.req.path) ? photo(c, next) : c.req.method === "POST" && /^\/api\/orgs\/[^/]+\/site\/images$/.test(c.req.path) ? img(c, next) : small(c, next)));
 
   app.get("/api/health", (c) => c.json({ ok: true, app: c.env.APP_NAME, env: c.env.ENVIRONMENT }));
+  app.route("/api/public/sites", publicSiteRoutes);
   app.route("/api/public", publicRoutes);
   app.route("/api/me", meRoutes);
   app.route("/api/orgs", orgRoutes);
   app.route("/api/platform", platformRoutes);
+
+  // Site público da barbearia: devolve o app (SPA) já com título, descrição, Open Graph e JSON-LD para buscadores e redes sociais.
+  app.get("/s/:slug", async (c) => {
+    const assets = c.env.ASSETS;
+    if (!assets) return c.notFound();
+    const shell = await assets.fetch(new Request(new URL("/", c.req.url)));
+    const site = await loadPublishedSite(c.env.DB, c.req.param("slug"));
+    if (!site) return shell;
+    const data = await buildSiteData(c.env.DB, site.orgId);
+    const ct = site.content;
+    const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const title = `${ct.headline} | ${data.organizationName}`.slice(0, 120);
+    const desc = (ct.seoDescription || ct.subheadline || `Agende seu horário na ${data.organizationName}.`).slice(0, 200);
+    const origin = new URL(c.req.url).origin;
+    const pageUrl = `${origin}/s/${c.req.param("slug")}`;
+    const image = ct.bannerImageId ? `${origin}/api/public/sites/${c.req.param("slug")}/images/${ct.bannerImageId}` : null;
+    const u = data.units[0];
+    const ld = JSON.stringify({ "@context": "https://schema.org", "@type": "HairSalon", name: data.organizationName, url: pageUrl, description: desc, ...(u?.address ? { address: u.address } : {}), ...(u?.phone ? { telephone: u.phone } : {}), ...(image ? { image } : {}) }).replace(/</g, "\\u003c");
+    const head = `<meta name="description" content="${esc(desc)}"><link rel="canonical" href="${esc(pageUrl)}"><meta property="og:type" content="website"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${esc(pageUrl)}">${image ? `<meta property="og:image" content="${esc(image)}">` : ""}<meta name="twitter:card" content="${image ? "summary_large_image" : "summary"}"><script type="application/ld+json">${ld}</script>`;
+    return new HTMLRewriter()
+      .on("title", { element: (e) => { e.setInnerContent(title); } })
+      .on('meta[name="description"]', { element: (e) => { e.remove(); } })
+      .on("head", { element: (e) => { e.append(head, { html: true }); } })
+      .transform(new Response(shell.body, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60" } }));
+  });
 
   app.notFound((c) => c.json({ error: { code: "not_found", message: "Recurso não encontrado" } }, 404));
 

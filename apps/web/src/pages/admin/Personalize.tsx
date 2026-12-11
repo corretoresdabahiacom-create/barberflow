@@ -40,7 +40,6 @@ export function Personalize() {
   const { orgId, can, units } = useAdmin();
   const owner = can("org.manage");
   const [prefs, setPrefs] = usePrefs(orgId);
-  const [accent, setAccent] = useState<AccentKey>("amber");
   const [tagline, setTagline] = useState("");
   const [logo, setLogo] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -49,7 +48,7 @@ export function Personalize() {
   const { busy, error, setError, run } = useAsync();
 
   useEffect(() => {
-    api<{ accent: AccentKey; tagline: string | null; logo: string | null }>(orgPath(orgId, "/branding"), { auth: true }).then((b) => { setAccent(b.accent); setTagline(b.tagline ?? ""); setLogo(b.logo); setLoaded(true); }).catch((e) => { setError(errMsg(e)); setLoaded(true); });
+    api<{ accent: AccentKey; tagline: string | null; logo: string | null }>(orgPath(orgId, "/branding"), { auth: true }).then((b) => { setTagline(b.tagline ?? ""); setLogo(b.logo); setLoaded(true); }).catch((e) => { setError(errMsg(e)); setLoaded(true); });
     if (can("catalog.read")) api<{ services: { id: string; name: string; featured: number; status: string }[] }>(orgPath(orgId, "/services"), { auth: true }).then((r) => setSvcs(r.services.filter((s) => s.status === "active"))).catch(() => setSvcs([]));
   }, [orgId, can, setError]);
 
@@ -71,8 +70,7 @@ export function Personalize() {
       {owner && (
         <Card className="space-y-3">
           <h2 className="text-lg font-semibold">App da barbearia (clientes)</h2>
-          <p className="text-sm text-mute">Cor e frase aparecem na página de agendamento{slug ? <> (<a className="underline" href={`/b/${slug}`} target="_blank" rel="noreferrer">ver</a>)</> : null} e são a cor padrão do painel de toda a equipe.</p>
-          <Swatches value={accent} onPick={(k) => k && setAccent(k)} />
+          <p className="text-sm text-mute">Logo e frase aparecem na página de agendamento{slug ? <> (<a className="underline" href={`/b/${slug}`} target="_blank" rel="noreferrer">ver</a>)</> : null}. Cores e layout ficam em <a className="underline" href="/app/aparencia">Aparência</a>.</p>
           <Field label="Logo da barbearia" hint="Foto ou imagem quadrada; é reduzida automaticamente.">
             <div className="flex items-center gap-3">
               {logo ? <img src={logo} alt="Logo atual" className="size-16 rounded-2xl object-cover" /> : <div className="grid size-16 place-items-center rounded-2xl bg-white/10 text-mute"><ImagePlus size={22} /></div>}
@@ -81,7 +79,7 @@ export function Personalize() {
             </div>
           </Field>
           <Field label="Frase de destaque" hint="Até 80 caracteres. Ex.: Corte e barba com hora marcada."><Input maxLength={80} value={tagline} onChange={(e) => setTagline(e.target.value)} /></Field>
-          <Button disabled={busy} onClick={async () => { setSaved(false); if (await run(() => api(orgPath(orgId, "/branding"), { method: "PUT", auth: true, body: { accent, tagline: tagline.trim() || null, logo } }))) setSaved(true); }}>{saved ? "Salvo ✓" : "Salvar"}</Button>
+          <Button disabled={busy} onClick={async () => { setSaved(false); if (await run(() => api(orgPath(orgId, "/branding"), { method: "PUT", auth: true, body: { tagline: tagline.trim() || null, logo } }))) setSaved(true); }}>{saved ? "Salvo ✓" : "Salvar"}</Button>
         </Card>
       )}
 

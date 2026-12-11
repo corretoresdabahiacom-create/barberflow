@@ -26,7 +26,10 @@ import { Indicators } from "./Indicators";
 import { Club } from "./Club";
 import { Comandas } from "./Comandas";
 import { Personalize } from "./Personalize";
+import { Appearance as AppearancePage } from "./Appearance";
+import { SiteBuilder } from "./SiteBuilder";
 import { applyTheme, usePrefs } from "../../lib/prefs";
+import { applyAppearance, onAppearance, type Appearance } from "../../lib/theme";
 
 const ORG_KEY = "naregua.org";
 const safeGet = () => { try { return localStorage.getItem(ORG_KEY); } catch { return null; } };
@@ -90,9 +93,11 @@ function Panel({ orgs }: { orgs: [string, string][] }) {
 
   const ctx = useMemo(() => units && perms ? { orgId, orgName, units, perms, can: (p: string) => perms.has(p), reloadUnits } : null, [orgId, orgName, units, perms, reloadUnits]);
   const [prefs] = usePrefs(orgId);
-  const [brandAccent, setBrandAccent] = useState<string>("amber");
-  useEffect(() => { setBrandAccent("amber"); api<{ accent: string }>(orgPath(orgId, "/branding"), { auth: true }).then((b) => setBrandAccent(b.accent)).catch(() => undefined); }, [orgId, loc.pathname === "/app/personalizar"]);
-  useEffect(() => { applyTheme(prefs.accent ?? brandAccent, prefs.density); return () => applyTheme(undefined, "comfortable"); }, [prefs.accent, prefs.density, brandAccent]);
+  const [look, setLook] = useState<Appearance | null>(null);
+  useEffect(() => { api<{ accent: string; theme: string; custom: Appearance["custom"] }>(orgPath(orgId, "/branding"), { auth: true }).then((b) => { setLook({ theme: b.theme, custom: b.custom }); }).catch(() => undefined); }, [orgId, loc.pathname === "/app/personalizar"]);
+  useEffect(() => onAppearance(setLook), []);
+  useEffect(() => { applyAppearance(look); return () => applyAppearance(null); }, [look]);
+  useEffect(() => { applyTheme(prefs.accent, prefs.density); return () => applyTheme(undefined, "comfortable"); }, [prefs.accent, prefs.density]);
   const visible = (p?: string) => !p || perms?.has(p) || (p === "agenda.read" && (perms?.has("agenda.read_own") || perms?.has("agenda.read")));
   const keep = (i: NavItem) => visible(i.perm) && (!prefs.hidden.includes(i.to) || i.to === "personalizar" || i.to === "inicio");
   const groups = NAV.map(([g, items]) => [g, items.filter(keep)] as const).filter(([, items]) => items.length > 0);
@@ -146,6 +151,8 @@ function Panel({ orgs }: { orgs: [string, string][] }) {
             <Route path="indicadores" element={<Indicators />} />
             <Route path="clube" element={<Club />} />
             <Route path="personalizar" element={<Personalize />} />
+            <Route path="aparencia" element={<AppearancePage />} />
+            <Route path="site" element={<SiteBuilder />} />
             <Route path="financeiro" element={<Finance />} />
             <Route path="estoque" element={<Stock />} />
             <Route path="conversas" element={<Chat />} />

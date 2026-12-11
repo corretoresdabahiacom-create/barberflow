@@ -3,14 +3,14 @@ import { useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type Rea
 
 export function Button({ variant = "primary", className = "", ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "ghost" | "danger" }) {
   const v = {
-    primary: "bg-gradient-to-b from-[var(--a1)] to-[var(--a2)] text-ink font-semibold shadow-[0_6px_20px_-6px_rgba(242,177,52,0.6)] hover:brightness-105",
+    primary: "bg-gradient-to-b from-[var(--btn-a,var(--a1))] to-[var(--btn-b,var(--a2))] text-ink font-semibold shadow-[0_6px_20px_-6px_color-mix(in_srgb,var(--a2)_60%,transparent)] hover:brightness-105",
     ghost: "bg-white/10 text-cream hover:bg-white/15 border border-white/10 backdrop-blur",
     danger: "bg-bad/90 text-ink hover:bg-bad font-semibold",
   }[variant];
-  return <button {...p} className={`min-h-11 rounded-2xl px-4 py-2 text-sm transition active:scale-[.98] disabled:opacity-50 disabled:cursor-not-allowed ${v} ${className}`} />;
+  return <button {...p} className={`btn min-h-11 rounded-2xl px-4 py-2 text-sm transition active:scale-[.98] disabled:opacity-50 disabled:cursor-not-allowed ${v} ${className}`} />;
 }
 
-const field = "w-full min-h-11 rounded-2xl border border-white/20 bg-black/25 px-3.5 py-2 text-cream placeholder:text-mute/60 backdrop-blur focus:border-amber/60 focus:outline-none";
+const field = "w-full min-h-11 rounded-2xl border border-white/20 bg-[var(--field-bg)] px-3.5 py-2 text-cream placeholder:text-mute/60 backdrop-blur focus:border-amber/60 focus:outline-none";
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <label className="block space-y-1">

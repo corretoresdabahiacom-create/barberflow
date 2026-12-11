@@ -1,3 +1,4 @@
+import { applyAppearance, type Appearance } from "../lib/theme";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { CalendarCheck, CalendarPlus, Check, Clock, MapPin, MessageCircle, Navigation, Phone, Sparkles } from "lucide-react";
@@ -16,7 +17,7 @@ interface Service { id: string; name: string; description: string | null; priceC
 interface Pro { id: string; name: string; bio: string | null; services: Service[] }
 interface UnitPage {
   unit: { slug: string; name: string; organizationName: string; address: string | null; phone: string | null; timezone: string; cancelWindowMin: number; maxDaysAhead: number };
-  branding?: { accent: string; tagline: string | null; logo?: string | null };
+  branding?: { accent: string; tagline: string | null; logo?: string | null; theme?: string; custom?: Appearance["custom"] };
   professionals: Pro[];
   turnstileSiteKey: string | null;
 }
@@ -40,13 +41,12 @@ export function PublicBooking() {
   const onToken = useCallback((t: string | null) => setToken(t), []);
   const formRef = useRef<HTMLElement>(null);
 
-  // Cor da barbearia (app personalizado): vale só nesta página e volta ao padrão ao sair.
+  // Layout da barbearia (app personalizado): vale só nesta página e volta ao padrão ao sair.
   useEffect(() => {
-    const a = page?.branding?.accent;
-    if (!a || a === "amber") return;
-    document.documentElement.dataset.accent = a;
-    return () => { delete document.documentElement.dataset.accent; };
-  }, [page?.branding?.accent]);
+    if (!page?.branding?.theme) return;
+    applyAppearance({ theme: page.branding.theme, custom: page.branding.custom ?? null });
+    return () => applyAppearance(null);
+  }, [page?.branding?.theme, page?.branding?.custom]);
   useEffect(() => { api<UnitPage>(`/public/units/${slug}`).then(setPage).catch((e) => setLoadErr(errMsg(e))); }, [slug]);
   useEffect(() => { if (!name && auth.me?.user.name) setName(auth.me.user.name); if (!email && auth.me?.user.email) setEmail(auth.me.user.email); }, [auth.me, name, email]);
   useEffect(() => { setSlot(""); }, [proId, svcIds]);

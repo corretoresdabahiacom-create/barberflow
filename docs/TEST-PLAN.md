@@ -1,6 +1,6 @@
 # Plano e resultados de testes
 
-## Executado e aprovado (Fases 1 a 4) — `pnpm test`: **228/228**, mais 3/3 do script de deploy
+## Executado e aprovado (Fases 1 a 4) — `pnpm test`: **236/236**, mais 3/3 do script de deploy
 Ambiente: Vitest 4 dentro do **workerd** (runtime real do Workers) com **D1 local** (miniflare). Evidência **local**: não substitui testes em D1/Workers remotos.
 
 | Arquivo | Testes | Cobre |

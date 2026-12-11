@@ -38,3 +38,6 @@ Arquivos numerados em `apps/worker/migrations/`. Local: `pnpm --filter @naregua/
 
 ### Migração 0008
 `org_branding.logo` (data URL de imagem pequena, ≤ 60 mil caracteres).
+
+### Migração 0009
+`org_branding.theme` (5 ids, padrão premium-dark) e `org_branding.custom` (JSON ≤ 600). Tabelas `org_sites` (organization_id PK, slug UNIQUE, status draft|published, draft, published, published_at) e `site_images` (id, organization_id, kind banner|gallery, mime, data base64). Todas com `organization_id` e cobertas pelo teste estático de tenant.
