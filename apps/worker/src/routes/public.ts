@@ -10,6 +10,7 @@ import { isValidDateStr } from "../lib/time";
 import { randomToken, safeEqual, sha256Hex, toIso, isoNow, newId } from "../lib/util";
 import { appearanceOf } from "./branding";
 import { verifyUnsubToken } from "../lib/unsub";
+import { contentSchema, defaultContent } from "../domain/site";
 
 export const publicRoutes = new Hono<AppEnv>();
 
@@ -87,6 +88,29 @@ publicRoutes.get("/units/:slug", async (c) => {
     },
     professionals: [...pros.values()],
     turnstileSiteKey: c.env.TURNSTILE_SITE_KEY || null,
+  });
+});
+
+// Cartão digital da barbearia (página /k/:slug): só o que a barbearia já divulga (contatos, redes, endereço e identidade).
+// Usa o conteúdo do site publicado quando existir; sem site, cai nos dados da unidade. Nunca expõe dados de clientes.
+publicRoutes.get("/units/:slug/card", async (c) => {
+  rateLimit(`card:${ipOf(c)}`, 120, 60_000, c.get("deps").now().getTime());
+  const slug = SLUG.safeParse(c.req.param("slug"));
+  if (!slug.success) throw notFound();
+  const unit = await loadPublicUnit(c.env.DB, slug.data);
+  const org = await c.env.DB.prepare("SELECT name FROM organizations WHERE id = ?").bind(unit.organization_id).first<{ name: string }>();
+  const brand = await c.env.DB.prepare("SELECT accent, tagline, logo, theme, custom FROM org_branding WHERE organization_id = ?").bind(unit.organization_id)
+    .first<{ accent: string; tagline: string | null; logo: string | null; theme: string; custom: string | null }>();
+  const site = await c.env.DB.prepare("SELECT slug, published FROM org_sites WHERE organization_id = ? AND status = 'published'").bind(unit.organization_id)
+    .first<{ slug: string; published: string | null }>();
+  const def = defaultContent(org?.name ?? unit.name, brand?.tagline ?? null, unit.phone, unit.address);
+  let ct = def;
+  if (site?.published) { try { const p = contentSchema.safeParse(JSON.parse(site.published)); if (p.success) ct = p.data; } catch { /* conteúdo inválido: usa o padrão */ } }
+  c.header("Cache-Control", "public, max-age=60");
+  return c.json({
+    name: org?.name ?? unit.name, unitName: unit.name, tagline: brand?.tagline ?? null, logo: brand?.logo ?? null, ...appearanceOf(brand),
+    phone: unit.phone, whatsapp: ct.whatsapp ?? def.whatsapp, instagram: ct.instagram, facebook: ct.facebook,
+    address: unit.address ?? ct.address, hoursNote: ct.hoursNote, bookingSlug: unit.slug, siteSlug: site?.published ? site.slug : null,
   });
 });
 

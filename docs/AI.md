@@ -63,3 +63,6 @@ Além dos provedores do servidor (variáveis acima), o proprietário cadastra **
 - Mesmas proteções do "Monte seu visual": foto reduzida no navegador, só em memória, nunca gravada/logada; consentimento do cliente + 18+; o prompt proíbe inferir raça/etnia, idade, saúde etc. (o tom de pele não é usado para classificar a pessoa); saída sanitizada; cota diária (`style_advice`); auditoria `studio.generated` sem dados da imagem.
 - **Transparência**: a resposta traz `ai.provider` e a tela mostra "IA usada: …" (também no "Monte seu visual" do cliente). A auditoria registra o provedor.
 - Origem: aproveita as ideias do repositório *Style* (análise de rosto, corte por sexo/ocasião, coloração, grooming), reescritas sobre a cadeia de provedores gratuitos já existente. **Não** foi trazida a geração de foto editada (Gemini Image/OpenAI): depende de modelo de imagem com cota paga/restrita, o que fere a regra de custo zero.
+
+### Privacidade e compartilhamento no Estúdio
+A foto fica só em memória: não vai para a galeria do celular, não é baixada, não é gravada no banco nem em log (teste `studio.test.ts` varre todas as tabelas). "Compartilhar" gera uma imagem e um texto no próprio aparelho e abre o menu de compartilhar; a foto só aparece na imagem se o profissional marcar a opção.

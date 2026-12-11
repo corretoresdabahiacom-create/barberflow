@@ -13,7 +13,8 @@ export async function shrinkPhoto(file: Blob): Promise<string> {
   return url.slice(url.indexOf(",") + 1);
 }
 
-/** Câmera (frontal/traseira) ou galeria. A foto fica só na memória do aparelho até o envio. */
+/** Câmera (frontal/traseira) ou galeria. A foto fica só na memória do aparelho: não vai para a galeria, não é baixada e não é guardada.
+ *  A câmera usa o fluxo ao vivo (getUserMedia), que não grava arquivo; a prévia bloqueia "salvar imagem" e arrastar. */
 export function PhotoCapture({ photo, onPhoto, onError, facing = "environment" }: { photo: string | null; onPhoto: (b64: string | null) => void; onError: (m: string) => void; facing?: "user" | "environment" }) {
   const [cam, setCam] = useState(false);
   const [side, setSide] = useState(facing);
@@ -46,8 +47,9 @@ export function PhotoCapture({ photo, onPhoto, onError, facing = "environment" }
   );
   if (photo) return (
     <div className="space-y-2">
-      <img src={`data:image/jpeg;base64,${photo}`} alt="Prévia da foto do cliente" className="mx-auto max-h-72 rounded-2xl" />
-      <Button variant="ghost" onClick={() => onPhoto(null)}>Trocar foto</Button>
+      <img src={`data:image/jpeg;base64,${photo}`} alt="Prévia da foto do cliente" draggable={false} onContextMenu={(e) => e.preventDefault()}
+        style={{ WebkitTouchCallout: "none", userSelect: "none", pointerEvents: "none" }} className="mx-auto max-h-72 rounded-2xl" />
+      <Button variant="ghost" onClick={() => onPhoto(null)}>Descartar e trocar foto</Button>
     </div>
   );
   return (

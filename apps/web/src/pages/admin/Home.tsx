@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { CalendarPlus, Receipt, Share2, Users } from "lucide-react";
 import { formatBRL } from "@naregua/shared";
+import { ShareSheet } from "../../components/ShareSheet";
 import { Button, Notice, Spinner } from "../../components/ui";
 import { api, errMsg } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
@@ -35,7 +36,7 @@ export function Home() {
   const [pros, setPros] = useState<Pro[] | null>(null);
   const [hasSchedule, setHasSchedule] = useState<boolean | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const nowRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -83,12 +84,7 @@ export function Home() {
   const loadingSetup = can("catalog.read") && (svcCount === null || pros === null || hasSchedule === null);
   const firstName = (auth.me?.user.name ?? auth.user?.displayName ?? "").split(" ")[0] || "por aqui";
 
-  async function share() {
-    try {
-      if (navigator.share) await navigator.share({ title: orgName, text: `Agende na ${orgName}`, url: link });
-      else { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 2000); }
-    } catch { /* cancelado */ }
-  }
+  const share = () => setShareOpen(true);
 
   if (!unit) return <Notice>Nenhuma unidade disponível para este perfil.</Notice>;
   return (
@@ -137,7 +133,7 @@ export function Home() {
         <Link to="/app/agenda" className="glass-sm qa"><span className="tile tile-amber size-10"><CalendarPlus size={20} /></span>Agenda</Link>
         <Link to="/app/comandas" className="glass-sm qa"><span className="tile tile-green size-10"><Receipt size={20} /></span>Comandas</Link>
         <Link to="/app/clientes" className="glass-sm qa"><span className="tile tile-blue size-10"><Users size={20} /></span>Clientes</Link>
-        <button type="button" onClick={share} className="glass-sm qa"><span className="tile tile-violet size-10"><Share2 size={20} /></span>{copied ? "Copiado ✓" : "Compartilhar"}</button>
+        <button type="button" onClick={share} className="glass-sm qa"><span className="tile tile-violet size-10"><Share2 size={20} /></span>Compartilhar</button>
       </nav>
 
       {show("setup") && (loadingSetup ? null : !allDone) && (
@@ -194,11 +190,12 @@ export function Home() {
         <h2 className="text-xs font-semibold text-mute">Seu link de agendamento</h2>
         <p className="break-all rounded-2xl bg-white/5 px-3 py-2.5 text-sm text-cream">{link}</p>
         <div className="flex gap-2">
-          <Button className="flex-1" onClick={share}>{copied ? "Link copiado ✓" : "Compartilhar"}</Button>
+          <Button className="flex-1" onClick={share}>Compartilhar</Button>
           <a href={link} target="_blank" rel="noreferrer" className="flex-1"><Button variant="ghost" className="w-full">Ver página</Button></a>
         </div>
-        <p className="text-xs text-mute">Cole no Instagram e no WhatsApp. O QR Code fixo para o espelho está em Ajustes.</p>
+        <p className="text-xs text-mute">Cole no Instagram e no WhatsApp. Em “Compartilhar” há também o cartão digital com QR Code. O QR Code fixo para o espelho está em Ajustes.</p>
       </section>}
+      <ShareSheet open={shareOpen} onClose={() => setShareOpen(false)} orgName={orgName} unitSlug={unit.slug} />
     </div>
   );
 }

@@ -53,6 +53,30 @@ async function serveSite(c: import("hono").Context<AppEnv>, slug: string, hosted
     .transform(new Response(shell.body, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60" } }));
 }
 
+/** Cartão digital da barbearia (/k/:slug): devolve o app já com título e Open Graph, para a prévia no WhatsApp e redes. */
+async function serveCard(c: import("hono").Context<AppEnv>, slug: string): Promise<Response> {
+  const assets = c.env.ASSETS;
+  if (!assets) return c.notFound();
+  const shell = await assets.fetch(new Request(new URL("/", c.req.url)));
+  const row = SLUG_RE.test(slug) && slug.length >= 3 && slug.length <= 60
+    ? await c.env.DB.prepare( // tenant-ok: o slug público da unidade identifica a barbearia
+      `SELECT o.name AS organization_name, b.tagline FROM units u JOIN organizations o ON o.id = u.organization_id
+         LEFT JOIN org_branding b ON b.organization_id = u.organization_id WHERE u.slug = ? AND u.status = 'active' AND o.status = 'active'`,
+    ).bind(slug).first<{ organization_name: string; tagline: string | null }>()
+    : null;
+  if (!row) return new Response(shell.body, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+  const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const title = `${row.organization_name} | Cartão`.slice(0, 120);
+  const desc = (row.tagline || `Agende seu horário na ${row.organization_name}, chame no WhatsApp e veja como chegar.`).slice(0, 200);
+  const url = `${new URL(c.req.url).origin}/k/${slug}`;
+  const head = `<meta name="description" content="${esc(desc)}"><link rel="canonical" href="${esc(url)}"><meta property="og:type" content="website"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${esc(url)}"><meta name="twitter:card" content="summary">`;
+  return new HTMLRewriter()
+    .on("title", { element: (e) => { e.setInnerContent(title); } })
+    .on('meta[name="description"]', { element: (e) => { e.remove(); } })
+    .on("head", { element: (e) => { e.append(head, { html: true }); } })
+    .transform(new Response(shell.body, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60" } }));
+}
+
 export function createApp(deps: AppDeps): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
   app.use("*", withDeps(deps));
@@ -103,6 +127,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
     return next();
   });
   app.get("/s/:slug", (c) => serveSite(c, c.req.param("slug"), false));
+  app.get("/k/:slug", (c) => serveCard(c, c.req.param("slug")));
 
   app.notFound((c) => c.json({ error: { code: "not_found", message: "Recurso não encontrado" } }, 404));
 

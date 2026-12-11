@@ -10,6 +10,7 @@ import { Privacy, Terms } from "./pages/Legal";
 import { Login } from "./pages/Login";
 import { Platform } from "./pages/Platform";
 import { ManageAppointment, PublicBooking } from "./pages/PublicBooking";
+import { CardPage } from "./pages/CardPage";
 import Site, { hostedSlug } from "./pages/Site";
 
 export function App() {
@@ -20,6 +21,7 @@ export function App() {
         <Route path="/entrar" element={<Login />} />
         <Route path="/b/:slug" element={<PublicBooking />} />
         <Route path="/s/:slug" element={<Site />} />
+        <Route path="/k/:slug" element={<CardPage />} />
         <Route path="/b/:slug/estilo" element={<StyleAdvisor />} />
         <Route path="/agendamento/:id" element={<ManageAppointment />} />
         <Route path="/c" element={<CustomerPortal />} />

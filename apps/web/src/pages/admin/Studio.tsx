@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Camera, Cpu, Printer } from "lucide-react";
+import { Camera, Cpu, Printer, Share2, Trash2 } from "lucide-react";
 import { PhotoCapture } from "../../components/PhotoCapture";
 import { Button, Card, Notice, Spinner, useAsync } from "../../components/ui";
 import { api, errMsg } from "../../lib/api";
 import { orgPath, useAdmin } from "./ctx";
+import { lookSvg, lookText } from "../../lib/studioShare";
+import { shareOrCopy, svgToPng } from "../../lib/cardImage";
 
 interface Look {
   faceShape: string; skin: { tone: string; undertone: string; note: string }; hair: string;
@@ -28,7 +30,7 @@ function Chips({ items, value, onChange, label }: { items: [string, string][]; v
 
 /** Estúdio: o profissional fotografa o cliente e recebe cortes, coloração e barba para o rosto, o tom de pele e o sexo; ocasião é opcional. */
 export function Studio() {
-  const { orgId, can } = useAdmin();
+  const { orgId, orgName, can } = useAdmin();
   const { busy, error, setError, run } = useAsync();
   const [st, setSt] = useState<{ available: boolean; aiEnabled: boolean; styleEnabled: boolean; hasProvider: boolean } | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
@@ -40,15 +42,31 @@ export function Studio() {
   const [consent, setConsent] = useState(false);
   const [adult, setAdult] = useState(false);
   const [res, setRes] = useState<Result | null>(null);
+  // Foto só em memória: segue para a IA e, se o profissional quiser, para o menu de compartilhar. Nunca é baixada nem guardada.
+  const [kept, setKept] = useState<string | null>(null);
+  const [withPhoto, setWithPhoto] = useState(false);
+  const [shareNote, setShareNote] = useState("");
 
   useEffect(() => { api<typeof st>(orgPath(orgId, "/studio"), { auth: true }).then(setSt).catch((e) => setError(errMsg(e))); }, [orgId, setError]);
 
   const go = async () => {
     if (!photo) return;
     const r = await run(() => api<Result>(orgPath(orgId, "/studio/analyze"), { method: "POST", auth: true, body: { photo, gender, skinTone: tone, occasion: occasion || null, vibe: vibe || null, notes: notes || undefined, consent: true, adult: true } }));
-    if (r) { setRes(r); setPhoto(null); setConsent(false); window.scrollTo({ top: 0, behavior: "smooth" }); }
+    if (r) { setRes(r); setKept(photo); setWithPhoto(false); setPhoto(null); setConsent(false); window.scrollTo({ top: 0, behavior: "smooth" }); }
   };
   const L = res?.look;
+  const reset = () => { setRes(null); setKept(null); setWithPhoto(false); setShareNote(""); };
+  async function shareResult() {
+    if (!res) return;
+    const text = lookText({ shop: orgName, provider: res.ai.provider, look: res.look });
+    let file: File | undefined;
+    try {
+      const { svg, height } = lookSvg({ shop: orgName, provider: res.ai.provider, look: res.look, photo: withPhoto ? kept : null });
+      file = new File([await svgToPng(svg, 1080, height)], "sugestao-de-visual.png", { type: "image/png" });
+    } catch { /* sem imagem: compartilha só o texto */ }
+    const r = await shareOrCopy({ title: "Sugestão de visual", text, url: location.origin, file });
+    if (r === "copied") { try { await navigator.clipboard.writeText(text); } catch { /* ignora */ } setShareNote("Resumo copiado ✓"); setTimeout(() => setShareNote(""), 2500); }
+  }
 
   return (
     <div className="space-y-4">
@@ -66,7 +84,7 @@ export function Studio() {
           <Card className="space-y-3">
             <h2 className="font-semibold">1. Foto do cliente</h2>
             <PhotoCapture photo={photo} onPhoto={setPhoto} onError={setError} />
-            <p className="text-xs text-mute">Rosto de frente, boa luz, sem boné nem óculos escuros. A foto não é guardada.</p>
+            <p className="text-xs text-mute">Rosto de frente, boa luz, sem boné nem óculos escuros. A foto não é salva: nem na galeria do celular, nem no computador, nem no servidor.</p>
           </Card>
           <Card className="space-y-3">
             <h2 className="font-semibold">2. Sobre o cliente</h2>
@@ -78,7 +96,7 @@ export function Studio() {
           </Card>
           <Card className="space-y-2">
             <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} className="mt-1" />O cliente tem 18 anos ou mais.</label>
-            <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1" />O cliente autorizou enviar a foto a um serviço de IA só para gerar estas sugestões. A foto não é guardada pelo BarberFlow; o provedor de IA pode processá-la conforme os termos dele.</label>
+            <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1" />O cliente autorizou enviar a foto a um serviço de IA só para gerar estas sugestões. A foto não é guardada pelo BarberFlow (nem no aparelho nem no servidor); o provedor de IA pode processá-la conforme os termos dele.</label>
             <Button disabled={busy || !photo || !consent || !adult} onClick={go}>{busy ? "Analisando…" : "Analisar e sugerir cortes"}</Button>
           </Card>
         </>
@@ -106,7 +124,16 @@ export function Studio() {
               {L.avoid.length > 0 && <div><b>Evitar</b><ul className="list-inside list-disc">{L.avoid.map((t) => <li key={t}>{t}</li>)}</ul></div>}
             </Card>
           )}
-          <div className="flex flex-wrap gap-2"><Button onClick={() => setRes(null)}>Nova análise</Button><Button variant="ghost" onClick={() => window.print()}><Printer size={14} className="mr-1 inline" />Imprimir</Button></div>
+          <Card className="space-y-2">
+            <h2 className="font-semibold">Compartilhar com o cliente</h2>
+            <p className="text-xs text-mute">Abre o menu do aparelho (WhatsApp, e-mail…) com uma imagem e um resumo. Nada é salvo: a imagem só existe até ser enviada.</p>
+            {kept && <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={withPhoto} onChange={(e) => setWithPhoto(e.target.checked)} className="mt-1" />Incluir a foto do cliente na imagem (só com a autorização dele).</label>}
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={() => void shareResult()}><Share2 size={14} className="mr-1 inline" />{shareNote || "Compartilhar"}</Button>
+              {kept && <Button variant="ghost" onClick={() => { setKept(null); setWithPhoto(false); }}><Trash2 size={14} className="mr-1 inline" />Descartar a foto agora</Button>}
+            </div>
+          </Card>
+          <div className="flex flex-wrap gap-2"><Button onClick={reset}>Nova análise</Button><Button variant="ghost" onClick={() => window.print()}><Printer size={14} className="mr-1 inline" />Imprimir</Button></div>
           <p className="text-xs text-mute">{res.note}</p>
         </div>
       )}

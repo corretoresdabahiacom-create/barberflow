@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { E, addStaff, api, createShop, fakeAi, reset, type Shop } from "./helpers";
+import { E, addStaff, api, app, createShop, fakeAi, reset, type Shop } from "./helpers";
 import { parseStudio, studioPrompt } from "../src/domain/studio";
 
 beforeEach(reset);
@@ -40,6 +40,20 @@ describe("Estúdio (profissional: foto do cliente → corte/cor/barba)", () => {
     const dump = JSON.stringify(await E.DB.prepare("SELECT details FROM audit_logs WHERE organization_id = ? AND action = 'studio.generated'").bind(S.orgId).all());
     expect(dump).toContain("fake");
     expect(dump).not.toContain(jpegB64().slice(0, 40));
+  });
+
+  it("a foto nunca é gravada: nenhuma tabela a contém e a resposta não é guardada em cache", async () => {
+    const bytes = new Uint8Array(4096); for (let i = 0; i < bytes.length; i++) bytes[i] = (i * 31 + 5) & 255; bytes.set([0xff, 0xd8, 0xff, 0xe0]);
+    let bin = ""; for (const b of bytes) bin += String.fromCharCode(b);
+    const photo = btoa(bin);
+    const res = await app.fetch(new Request("https://naregua.test" + path(), { method: "POST", headers: { authorization: `Bearer ${S.ownerToken}`, "content-type": "application/json" }, body: JSON.stringify(payload({ photo })) }), E);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    const tables = (await E.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name NOT LIKE 'd1_%'").all<{ name: string }>()).results;
+    let dump = "";
+    for (const t of tables) dump += JSON.stringify((await E.DB.prepare(`SELECT * FROM "${t.name}"`).all()).results); // tenant-ok: teste varre todas as tabelas
+    expect(dump).not.toContain(photo.slice(200, 260));
+    expect(dump).not.toContain(photo.slice(1000, 1060));
   });
 
   it("ocasião é opcional; sexo feminino não devolve barba; exige consentimento e foto válida", async () => {

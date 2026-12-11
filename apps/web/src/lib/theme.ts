@@ -76,7 +76,7 @@ export function saveMine(a: Appearance | null): void {
   try { if (a) localStorage.setItem(MINE_KEY, JSON.stringify(a)); else localStorage.removeItem(MINE_KEY); } catch { /* sem armazenamento: só não abre já com o tema */ }
 }
 /** Páginas públicas (agendamento e site) usam a identidade da barbearia, nunca o tema pessoal. */
-export const isPublicPath = (p: string) => /^\/(b|s)\//.test(p);
+export const isPublicPath = (p: string) => /^\/(b|s|k)\//.test(p);
 
 const EVT = "naregua:appearance";
 export function announceAppearance(a: Appearance): void { window.dispatchEvent(new CustomEvent(EVT, { detail: a })); }
