@@ -25,7 +25,7 @@ export function Avatar({ name, size = 44 }: { name: string; size?: number }) {
   const hue = HUES[h % HUES.length]!;
   return (
     <span aria-hidden="true" className="inline-grid flex-none place-items-center rounded-full font-bold text-white"
-      style={{ width: size, height: size, fontSize: size * 0.38, background: `linear-gradient(145deg, hsl(${hue} 85% 62%), hsl(${hue} 70% 38%))`, boxShadow: "inset 0 1.5px 0 rgba(255,255,255,0.45), 0 8px 14px -8px rgba(0,0,0,0.7)" }}>
+      style={{ width: size, height: size, fontSize: size * 0.38, background: `hsl(${hue} 55% 34%)`, border: `1px solid hsl(${hue} 55% 46%)` }}>
       {ini || "?"}
     </span>
   );

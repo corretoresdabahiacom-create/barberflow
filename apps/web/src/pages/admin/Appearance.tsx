@@ -61,7 +61,7 @@ export function Appearance() {
 
   return (
     <div className="space-y-4">
-      <div><h1 className="text-2xl font-extrabold">Aparência</h1><p className="text-sm text-mute">Escolha o layout do seu ambiente. A mudança aparece na hora; só vale para a equipe depois de aplicar.</p></div>
+      <div><h1 className="text-2xl font-bold">Aparência</h1><p className="text-sm text-mute">Escolha o layout do seu ambiente. A mudança aparece na hora; só vale para a equipe depois de aplicar.</p></div>
       {error && <Notice kind="error">{error}</Notice>}
       {ok && <Notice kind="ok">{ok}</Notice>}
       {dirty && <Notice kind="warn">Pré-visualizando. Aplique para salvar na barbearia ou volte ao layout atual.</Notice>}

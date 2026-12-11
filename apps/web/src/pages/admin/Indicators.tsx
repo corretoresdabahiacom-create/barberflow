@@ -25,7 +25,7 @@ function Delta({ now, prev }: { now: number; prev: number }) {
 }
 
 function Kpi({ label, value, sub }: { label: string; value: string; sub: React.ReactNode }) {
-  return <div className="glass !rounded-2xl p-3"><div className="text-[0.65rem] font-semibold uppercase tracking-wider text-mute">{label}</div><div className="mt-0.5 text-2xl font-extrabold leading-tight">{value}</div><div className="mt-0.5">{sub}</div></div>;
+  return <div className="glass !rounded-2xl p-3"><div className="text-[0.65rem] font-semibold text-mute">{label}</div><div className="mt-0.5 text-2xl font-bold leading-tight">{value}</div><div className="mt-0.5">{sub}</div></div>;
 }
 
 export function Indicators() {
@@ -39,7 +39,7 @@ export function Indicators() {
   const W = 320, H = 120, bw = W / d.daily.length;
   return (
     <div className="space-y-4">
-      <div><h1 className="text-2xl font-extrabold">Indicadores</h1><p className="text-sm text-mute">Tempo real, últimos 30 dias · atualizado às {fmtTime(d.generatedAt, d.timezone)}</p></div>
+      <div><h1 className="text-2xl font-bold">Indicadores</h1><p className="text-sm text-mute">Tempo real, últimos 30 dias · atualizado às {fmtTime(d.generatedAt, d.timezone)}</p></div>
       {err && <Notice kind="error">{err}</Notice>}
 
       <div className="grid grid-cols-2 gap-2">
@@ -54,7 +54,7 @@ export function Indicators() {
       )}
 
       <section className="glass p-4">
-        <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-mute">Faturamento por dia (14 dias)</h2>
+        <h2 className="mb-2 text-xs font-semibold text-mute">Faturamento por dia (14 dias)</h2>
         <svg viewBox={`0 0 ${W} ${H + 18}`} className="w-full" role="img" aria-label="Faturamento diário">
           {d.daily.map((x, i) => { const h = Math.round((x.cents / max) * H); return (
             <g key={x.date}>
@@ -65,7 +65,7 @@ export function Indicators() {
       </section>
 
       <section className="glass space-y-3 p-4">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-mute">Produtividade por profissional</h2>
+        <h2 className="text-xs font-semibold text-mute">Produtividade por profissional</h2>
         {d.byProfessional.length === 0 ? <p className="text-sm text-mute">Sem atendimentos concluídos no período.</p> : d.byProfessional.map((p) => (
           <div key={p.professionalId} className="space-y-1">
             <div className="flex items-baseline justify-between text-sm"><span className="font-medium">{p.name}</span><span className="tabular-nums text-mute">{p.completed} atend. · {formatBRL(p.revenueCents)}</span></div>
@@ -75,7 +75,7 @@ export function Indicators() {
       </section>
 
       <section className="glass p-4">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-mute">Clientes sumindo</h2>
+        <h2 className="text-xs font-semibold text-mute">Clientes sumindo</h2>
         <p className="mb-2 text-xs text-mute">Clientes habituais que passaram do ritmo normal. Chame antes de perder.</p>
         {d.atRisk.length === 0 ? <p className="text-sm text-mute">Ninguém sumindo agora. 👏</p> : (
           <ul className="divide-y divide-white/10">
@@ -89,7 +89,7 @@ export function Indicators() {
       </section>
 
       <section className="glass p-4">
-        <h2 className="mb-1 text-xs font-semibold uppercase tracking-wider text-mute">Clientes que mais compram (180 dias)</h2>
+        <h2 className="mb-1 text-xs font-semibold text-mute">Clientes que mais compram (180 dias)</h2>
         <ol className="divide-y divide-white/10">
           {d.topCustomers.map((c, i) => <li key={c.customerId} className="flex items-center gap-3 py-2 text-sm"><span className="w-5 text-mute">{i + 1}</span><span className="min-w-0 flex-1 truncate">{c.name}</span><span className="text-xs text-mute">{c.visits}x</span><span className="tabular-nums font-semibold">{formatBRL(c.spentCents)}</span></li>)}
           {d.topCustomers.length === 0 && <li className="py-2 text-sm text-mute">Sem dados ainda.</li>}

@@ -51,7 +51,7 @@ export function SiteBuilder() {
   if (!st.site || !draft) {
     return (
       <div className="space-y-4">
-        <div><h1 className="text-2xl font-extrabold">Site da barbearia</h1><p className="text-sm text-mute">Seu site profissional, pronto em um minuto, usando os dados que você já cadastrou.</p></div>
+        <div><h1 className="text-2xl font-bold">Site da barbearia</h1><p className="text-sm text-mute">Seu site profissional, pronto em um minuto, usando os dados que você já cadastrou.</p></div>
         {error && <Notice kind="error">{error}</Notice>}
         <Card className="space-y-3">
           <h2 className="font-semibold">Já temos estes dados</h2>
@@ -138,7 +138,7 @@ export function SiteBuilder() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="mr-auto"><h1 className="text-2xl font-extrabold">Site da barbearia</h1>
+        <div className="mr-auto"><h1 className="text-2xl font-bold">Site da barbearia</h1>
           <p className="text-sm text-mute">{site.status === "published" ? <>Publicado em <a className="underline" href={url} target="_blank" rel="noreferrer">{url.replace(/^https?:\/\//, "")}</a></> : "Rascunho: ainda não está no ar."}{site.status === "published" && (dirty || site.hasChanges) ? " · há alterações não publicadas" : ""}</p></div>
       </div>
       {error && <Notice kind="error">{error}</Notice>}

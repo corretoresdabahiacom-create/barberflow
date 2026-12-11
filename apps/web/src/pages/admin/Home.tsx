@@ -101,7 +101,7 @@ export function Home() {
             <span className="chip !min-h-8 truncate">{orgName}{units.length > 1 ? ` · ${unit.name}` : ""}</span>
             <span className="chip !min-h-8">{new Intl.DateTimeFormat("pt-BR", { weekday: "short", day: "2-digit", month: "short", timeZone: tz }).format(new Date()).replace(/\./g, "")}</span>
           </div>
-          <h1 className="mt-4 text-[1.7rem] font-extrabold leading-tight tracking-tight text-cream">{greeting(tz)}, {firstName}</h1>
+          <h1 className="mt-4 text-[1.7rem] font-bold leading-tight tracking-tight text-cream">{greeting(tz)}, {firstName}</h1>
           <p className="text-sm text-cream/75">{todays.length ? "Seu dia em um olhar." : "Dia livre por enquanto."}</p>
           {appts === null ? <div className="py-10"><Spinner /></div> : (
             <>
@@ -111,22 +111,22 @@ export function Home() {
                   <p className="mt-1 text-base text-cream/90">{todays.length === 1 ? "agendamento hoje" : "agendamentos hoje"}</p>
                 </div>
                 <div className="ring" style={{ "--p": todays.length ? Math.round((doneToday / todays.length) * 100) : 0 } as React.CSSProperties} role="img" aria-label={`${doneToday} de ${todays.length} concluídos`}>
-                  <span><b className="block text-xl font-bold text-cream">{doneToday}<span className="text-xs font-medium text-mute">/{todays.length}</span></b><span className="!block !bg-transparent text-[0.62rem] uppercase tracking-wider text-mute">feitos</span></span>
+                  <span><b className="block text-xl font-bold text-cream">{doneToday}<span className="text-xs font-medium text-mute">/{todays.length}</span></b><span className="!block !bg-transparent text-[0.62rem] text-mute">feitos</span></span>
                 </div>
               </div>
               <div className="glass-sm mt-4 flex items-center gap-3 p-3">
-                <span className="tile tile-amber h-11 min-w-14 px-1.5 text-[0.8rem] font-extrabold tabular-nums">{next ? fmtTime(next.starts_at, tz) : "—"}</span>
+                <span className="tile tile-amber h-11 min-w-14 px-1.5 text-[0.8rem] font-bold tabular-nums">{next ? fmtTime(next.starts_at, tz) : "—"}</span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-[0.68rem] font-semibold uppercase tracking-wider text-mute">Próximo atendimento</p>
+                  <p className="text-[0.68rem] font-semibold text-mute">Próximo atendimento</p>
                   <p className="truncate text-sm font-semibold text-cream">{next ? next.customer_name : todays.length ? "Todos os atendimentos de hoje já passaram" : "Nenhum horário marcado ainda"}</p>
                   {next && <p className="truncate text-xs text-mute">com {next.professional_name} · {next.duration_min} min</p>}
                 </div>
                 {!next && <Link to="/app/agenda" className="chip">Agenda</Link>}
               </div>
               <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-                <div className="glass-sm px-2 py-2.5"><p className="text-[0.65rem] uppercase tracking-wider text-mute">Previsto</p><p className="mt-0.5 text-sm font-bold text-cream">{formatBRL(expected)}</p></div>
-                <div className="glass-sm px-2 py-2.5"><p className="text-[0.65rem] uppercase tracking-wider text-mute">Concluídos</p><p className="mt-0.5 text-sm font-bold text-cream">{doneToday}</p></div>
-                <div className="glass-sm px-2 py-2.5"><p className="text-[0.65rem] uppercase tracking-wider text-mute">Em 7 dias</p><p className="mt-0.5 text-sm font-bold text-cream">{live.length}</p></div>
+                <div className="glass-sm px-2 py-2.5"><p className="text-[0.65rem] text-mute">Previsto</p><p className="mt-0.5 text-sm font-bold text-cream">{formatBRL(expected)}</p></div>
+                <div className="glass-sm px-2 py-2.5"><p className="text-[0.65rem] text-mute">Concluídos</p><p className="mt-0.5 text-sm font-bold text-cream">{doneToday}</p></div>
+                <div className="glass-sm px-2 py-2.5"><p className="text-[0.65rem] text-mute">Em 7 dias</p><p className="mt-0.5 text-sm font-bold text-cream">{live.length}</p></div>
               </div>
             </>
           )}
@@ -142,7 +142,7 @@ export function Home() {
 
       {show("setup") && (loadingSetup ? null : !allDone) && (
         <section className="glass space-y-3 p-4">
-          <div className="flex items-center justify-between"><h2 className="text-xs font-semibold uppercase tracking-wider text-mute">Primeiros passos</h2><span className="text-xs text-mute">{doneCount} de {steps.length}</span></div>
+          <div className="flex items-center justify-between"><h2 className="text-xs font-semibold text-mute">Primeiros passos</h2><span className="text-xs text-mute">{doneCount} de {steps.length}</span></div>
           <div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-[var(--a1)] to-[var(--a3)] transition-all" style={{ width: `${(doneCount / Math.max(1, steps.length)) * 100}%` }} /></div>
           <ul className="divide-y divide-white/10">
             {steps.map((s) => (
@@ -159,7 +159,7 @@ export function Home() {
       )}
 
       {show("hours") && <section className="glass p-4">
-        <div className="mb-3 flex items-center justify-between"><h2 className="text-xs font-semibold uppercase tracking-wider text-mute">Hoje, hora a hora</h2><span className="text-xs text-mute">{todays.length} no dia</span></div>
+        <div className="mb-3 flex items-center justify-between"><h2 className="text-xs font-semibold text-mute">Hoje, hora a hora</h2><span className="text-xs text-mute">{todays.length} no dia</span></div>
         <div className="relative -mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
           {hours.map((h) => { const n = perHour.get(h) ?? 0; const maxH = Math.max(1, ...hours.map((x) => perHour.get(x) ?? 0)); const now = h === hourNow; return (
             <div key={h} ref={now ? nowRef : undefined} className={`flex w-12 shrink-0 flex-col items-center gap-1.5 rounded-2xl px-1 py-2 ${now ? "glass-sm" : ""}`}>
@@ -172,7 +172,7 @@ export function Home() {
       </section>}
 
       {show("week") && <section className="glass p-4">
-        <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-mute">Próximos 7 dias</h2>
+        <h2 className="mb-3 text-xs font-semibold text-mute">Próximos 7 dias</h2>
         <div className="grid grid-cols-7 gap-1.5">
           {days.map((d, i) => { const n = perDay.get(d) ?? 0; const wd = WEEK[new Date(`${d}T12:00:00Z`).getUTCDay()]!; return (
             <Link to="/app/agenda" key={d} className={`flex flex-col items-center gap-1.5 rounded-2xl px-0.5 py-2 ${i === 0 ? "glass-sm" : ""}`}>
@@ -186,12 +186,12 @@ export function Home() {
       </section>}
 
       {show("counts") && <div className="grid grid-cols-2 gap-3">
-        <Link to="/app/profissionais" className="glass block p-4"><p className="text-xs font-semibold uppercase tracking-wider text-mute">Equipe</p><p className="mt-1 text-4xl font-extralight">{pros ? pros.length : "–"}</p><p className="text-xs text-mute">profissionais</p></Link>
-        <Link to="/app/servicos" className="glass block p-4"><p className="text-xs font-semibold uppercase tracking-wider text-mute">Serviços</p><p className="mt-1 text-4xl font-extralight">{svcCount ?? "–"}</p><p className="text-xs text-mute">no cardápio</p></Link>
+        <Link to="/app/profissionais" className="glass block p-4"><p className="text-xs font-semibold text-mute">Equipe</p><p className="mt-1 text-4xl font-extralight">{pros ? pros.length : "–"}</p><p className="text-xs text-mute">profissionais</p></Link>
+        <Link to="/app/servicos" className="glass block p-4"><p className="text-xs font-semibold text-mute">Serviços</p><p className="mt-1 text-4xl font-extralight">{svcCount ?? "–"}</p><p className="text-xs text-mute">no cardápio</p></Link>
       </div>}
 
       {show("link") && <section className="glass space-y-3 p-4">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-mute">Seu link de agendamento</h2>
+        <h2 className="text-xs font-semibold text-mute">Seu link de agendamento</h2>
         <p className="break-all rounded-2xl bg-white/5 px-3 py-2.5 text-sm text-cream">{link}</p>
         <div className="flex gap-2">
           <Button className="flex-1" onClick={share}>{copied ? "Link copiado ✓" : "Compartilhar"}</Button>

@@ -43,11 +43,11 @@ export function Club() {
   const active = members.filter((m) => m.status === "active");
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2"><div className="mr-auto"><h1 className="text-2xl font-extrabold">Clube de assinaturas</h1><p className="text-sm text-mute">Mensalidade fixa, cobrança sua (Pix/dinheiro) e controle de quem está em dia.</p></div><Button onClick={() => setModal("plan")}><Plus size={16} className="mr-1 inline" />Plano</Button></div>
+      <div className="flex items-center gap-2"><div className="mr-auto"><h1 className="text-2xl font-bold">Clube de assinaturas</h1><p className="text-sm text-mute">Mensalidade fixa, cobrança sua (Pix/dinheiro) e controle de quem está em dia.</p></div><Button onClick={() => setModal("plan")}><Plus size={16} className="mr-1 inline" />Plano</Button></div>
       {error && <Notice kind="error">{error}</Notice>}
 
       <div className="grid grid-cols-3 gap-2 text-center">
-        {(["pending", "overdue", "paid"] as const).map((s) => <button key={s} onClick={() => setFilter(filter === s ? "all" : s)} aria-pressed={filter === s} className={`glass !rounded-2xl p-2 ${filter === s ? "!border-amber" : ""}`}><div className="text-2xl font-extrabold">{count(s)}</div><div className="text-xs text-mute">{LABEL[s]}s</div></button>)}
+        {(["pending", "overdue", "paid"] as const).map((s) => <button key={s} onClick={() => setFilter(filter === s ? "all" : s)} aria-pressed={filter === s} className={`glass !rounded-2xl p-2 ${filter === s ? "!border-amber" : ""}`}><div className="text-2xl font-bold">{count(s)}</div><div className="text-xs text-mute">{LABEL[s]}s</div></button>)}
       </div>
 
       <Card className="space-y-2">

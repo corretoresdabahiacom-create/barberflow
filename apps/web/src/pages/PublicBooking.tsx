@@ -112,7 +112,7 @@ export function PublicBooking() {
             {page.branding?.logo && <img src={page.branding.logo} alt={`Logo ${page.unit.organizationName}`} className="mb-2 size-16 rounded-2xl object-cover" />}
             <p className="text-xs uppercase tracking-widest text-amber">{page.unit.organizationName}</p>
             {page.branding?.tagline && <p className="text-sm text-cream/90">{page.branding.tagline}</p>}
-            <h1 className="text-2xl font-extrabold leading-tight">{u.name}</h1>
+            <h1 className="text-2xl font-bold leading-tight">{u.name}</h1>
             {u.address && <p className="flex items-start gap-1.5 text-sm text-mute"><MapPin size={15} className="mt-0.5 shrink-0" />{u.address}</p>}
             <div className="flex flex-wrap gap-2 pt-2">
               {wa && <a className="chip" href={wa} target="_blank" rel="noreferrer"><MessageCircle size={14} />WhatsApp</a>}

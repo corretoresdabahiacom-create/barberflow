@@ -45,7 +45,7 @@ export function CustomerPortal() {
 
       {tab === "inicio" && (
         <div className="space-y-4 rise">
-          <div><p className="text-sm text-mute">Olá,</p><h1 className="text-3xl font-extrabold capitalize">{first} 👋</h1></div>
+          <div><p className="text-sm text-mute">Olá,</p><h1 className="text-3xl font-bold capitalize">{first} 👋</h1></div>
           {list === null ? <Spinner /> : upcoming[0] ? (
             <NextCard a={upcoming[0]} busy={busy} onResched={() => setResched(upcoming[0]!)} onCancel={() => cancel(upcoming[0]!.id)} />
           ) : (
@@ -63,7 +63,7 @@ export function CustomerPortal() {
 
       {tab === "agenda" && (
         <div className="space-y-4 rise">
-          <h1 className="text-2xl font-extrabold">Meus horários</h1>
+          <h1 className="text-2xl font-bold">Meus horários</h1>
           {list === null ? <Spinner /> : list.length === 0 ? <Notice>Nenhum agendamento vinculado à sua conta ainda.</Notice> : (
             <>
               {upcoming.length > 0 && <section className="space-y-2"><h2 className="flex items-center gap-2 font-semibold"><CalendarClock size={16} />Próximos</h2>{upcoming.map((a) => <NextCard key={a.id} a={a} busy={busy} compact onResched={() => setResched(a)} onCancel={() => cancel(a.id)} />)}</section>}
@@ -81,11 +81,11 @@ export function CustomerPortal() {
         </div>
       )}
 
-      {tab === "mensagens" && <div className="space-y-3 rise"><h1 className="text-2xl font-extrabold">Mensagens</h1>{auth.me?.user.emailVerified ? <Chats /> : <Notice>Confirme seu e-mail para conversar.</Notice>}</div>}
+      {tab === "mensagens" && <div className="space-y-3 rise"><h1 className="text-2xl font-bold">Mensagens</h1>{auth.me?.user.emailVerified ? <Chats /> : <Notice>Confirme seu e-mail para conversar.</Notice>}</div>}
 
       {tab === "perfil" && (
         <div className="space-y-4 rise">
-          <h1 className="text-2xl font-extrabold">Perfil</h1>
+          <h1 className="text-2xl font-bold">Perfil</h1>
           <Card className="flex items-center gap-3"><Avatar name={first} size={52} /><div className="min-w-0"><div className="truncate font-semibold">{auth.me?.user.name ?? first}</div><div className="truncate text-sm text-mute">{auth.user.email}</div></div></Card>
           <PushToggle />
           <Link to="/app" className="block"><Card className="flex items-center gap-3"><Ico icon={Store} tone="amber" size={40} /><div className="flex-1"><div className="font-semibold">{auth.me && auth.me.memberships.length > 0 ? "Painel da barbearia" : "Sou dono: criar minha barbearia"}</div><div className="text-xs text-mute">Agenda, equipe, financeiro e mais</div></div></Card></Link>
@@ -133,7 +133,7 @@ function NextCard({ a, busy, compact, onResched, onCancel }: { a: Appt; busy: bo
         <Badge status={a.status} />
       </div>
       <div className="flex items-end justify-between gap-2">
-        <div><div className="text-3xl font-extrabold leading-none">{fmtTime(a.starts_at, tz)}</div><div className="text-sm capitalize text-mute">{fmtDateTime(a.starts_at, tz).split(" · ")[0]}</div></div>
+        <div><div className="text-3xl font-bold leading-none">{fmtTime(a.starts_at, tz)}</div><div className="text-sm capitalize text-mute">{fmtDateTime(a.starts_at, tz).split(" · ")[0]}</div></div>
         <div className="text-right"><div className="text-sm font-semibold text-amber">{until(a.starts_at)}</div><div className="text-sm">{formatBRL(a.total_cents)}</div></div>
       </div>
       {a.unit_address && <p className="flex items-start gap-1.5 text-xs text-mute"><MapPin size={14} className="mt-0.5 shrink-0" />{a.unit_address}</p>}

@@ -3,14 +3,14 @@ import { useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type Rea
 
 export function Button({ variant = "primary", className = "", ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "ghost" | "danger" }) {
   const v = {
-    primary: "bg-gradient-to-b from-[var(--btn-a,var(--a1))] to-[var(--btn-b,var(--a2))] text-ink font-semibold shadow-[0_6px_20px_-6px_color-mix(in_srgb,var(--a2)_60%,transparent)] hover:brightness-105",
-    ghost: "bg-white/10 text-cream hover:bg-white/15 border border-white/10 backdrop-blur",
-    danger: "bg-bad/90 text-ink hover:bg-bad font-semibold",
+    primary: "bg-[var(--btn-a,var(--a2))] text-ink font-semibold hover:bg-[var(--btn-b,var(--a3))]",
+    ghost: "bg-[var(--color-elev)] text-cream hover:brightness-125 border border-line",
+    danger: "bg-bad text-ink hover:brightness-110 font-semibold",
   }[variant];
-  return <button {...p} className={`btn min-h-11 rounded-2xl px-4 py-2 text-sm transition active:scale-[.98] disabled:opacity-50 disabled:cursor-not-allowed ${v} ${className}`} />;
+  return <button {...p} className={`btn min-h-11 rounded-[12px] px-4 py-2 text-sm transition duration-200 active:scale-[.98] disabled:opacity-50 disabled:cursor-not-allowed ${v} ${className}`} />;
 }
 
-const field = "w-full min-h-11 rounded-2xl border border-white/20 bg-[var(--field-bg)] px-3.5 py-2 text-cream placeholder:text-mute/60 backdrop-blur focus:border-amber/60 focus:outline-none";
+const field = "w-full min-h-11 rounded-[10px] border border-line bg-[var(--field-bg)] px-3.5 py-2 text-cream placeholder:text-faint transition-colors focus:border-amber focus:outline-none focus:ring-2 focus:ring-amber/30";
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <label className="block space-y-1">
@@ -29,15 +29,15 @@ export const Card = ({ children, className = "", style }: { children: ReactNode;
 );
 
 export function Notice({ kind = "info", children }: { kind?: "info" | "error" | "ok" | "warn"; children: ReactNode }) {
-  const c = { info: "border-line text-cream", error: "border-bad/60 text-bad", ok: "border-ok/60 text-ok", warn: "border-amber/60 text-amber" }[kind];
-  return <div role={kind === "error" ? "alert" : "status"} className={`rounded-2xl border bg-white/[0.06] px-3.5 py-2.5 text-sm backdrop-blur ${c}`}>{children}</div>;
+  const c = { info: "border-line text-cream", error: "border-bad/60 text-bad", ok: "border-ok/60 text-ok", warn: "border-warn/60 text-warn" }[kind];
+  return <div role={kind === "error" ? "alert" : "status"} className={`rounded-[12px] border bg-[var(--color-elev)] px-3.5 py-2.5 text-sm ${c}`}>{children}</div>;
 }
 
 export const Spinner = () => <div role="status" aria-label="Carregando" className="mx-auto my-8 size-8 animate-spin rounded-full border-4 border-line border-t-amber" />;
 
 export function Badge({ status }: { status: string }) {
   const m: Record<string, [string, string]> = {
-    pending: ["Pendente", "bg-amber/20 text-amber"], confirmed: ["Confirmado", "bg-ok/20 text-ok"],
+    pending: ["Pendente", "bg-warn/15 text-warn"], confirmed: ["Confirmado", "bg-ok/20 text-ok"],
     completed: ["Concluído", "bg-cream/10 text-cream"], cancelled: ["Cancelado", "bg-bad/20 text-bad"], no_show: ["Faltou", "bg-bad/20 text-bad"],
   };
   const [t, c] = m[status] ?? [status, "bg-line text-cream"];
@@ -48,8 +48,8 @@ export function Logo({ size = "md" }: { size?: "md" | "lg" }) {
   return (
     <span className="inline-flex items-center gap-2">
       <LogoMark size={size === "lg" ? 64 : 32} />
-      <span className={`font-extrabold tracking-tight ${size === "lg" ? "text-4xl" : "text-xl"}`}>
-        Na<span className="bg-gradient-to-br from-[#ffd166] to-[#d99a1e] bg-clip-text text-transparent">Régua</span>
+      <span className={`font-bold tracking-tight ${size === "lg" ? "text-4xl" : "text-xl"}`}>
+        Na<span className="text-amber">Régua</span>
       </span>
     </span>
   );

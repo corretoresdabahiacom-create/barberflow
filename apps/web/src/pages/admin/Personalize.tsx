@@ -64,7 +64,7 @@ export function Personalize() {
   if (!loaded) return <Spinner />;
   return (
     <div className="space-y-4">
-      <div><h1 className="text-2xl font-extrabold">Personalizar</h1><p className="text-sm text-mute">Deixe o painel e o app dos seus clientes com a cara da barbearia.</p></div>
+      <div><h1 className="text-2xl font-bold">Personalizar</h1><p className="text-sm text-mute">Deixe o painel e o app dos seus clientes com a cara da barbearia.</p></div>
       {error && <Notice kind="error">{error}</Notice>}
 
       {owner && (

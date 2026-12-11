@@ -42,7 +42,7 @@ export function applyAppearance(a: Appearance | null | undefined): void {
   const { attrs, style } = themeProps(a);
   for (const [k, v] of Object.entries(attrs)) r.setAttribute(k, v);
   for (const [k, v] of Object.entries(style as Record<string, string>)) r.style.setProperty(k, v);
-  const bg = a?.theme === "modern-light" ? "#f4f5f7" : a?.theme === "black-red" ? "#0b0b0c" : a?.theme === "elegant-wood" ? "#21160f" : a?.theme === "modern-blue" ? "#0f172a" : "#14110f";
+  const bg = a?.theme === "modern-light" ? "#f4f5f7" : a?.theme === "black-red" ? "#0b0b0c" : a?.theme === "elegant-wood" ? "#21160f" : a?.theme === "modern-blue" ? "#0f172a" : "#090b0a";
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bg);
 }
 

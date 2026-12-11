@@ -66,7 +66,7 @@ export function Agenda() {
     for (const a of shown) { if (!m.has(a.professional_id)) m.set(a.professional_id, { id: a.professional_id, name: a.professional_name, items: [] }); m.get(a.professional_id)!.items.push(a); }
     return [...m.values()];
   }, [pros, shown, filter]);
-  const statusEdge: Record<string, string> = { pending: "#f2b134", confirmed: "#5b9bff", completed: "#6fcf97", cancelled: "#8b93a1", no_show: "#ef7b6b" };
+  const statusEdge: Record<string, string> = { pending: "#fbbf24", confirmed: "#60a5fa", completed: "#19b978", cancelled: "#929b95", no_show: "#f87171" };
   const money = live.filter((a) => a.status !== "no_show").reduce((t, a) => t + a.total_cents, 0);
   const strip = Array.from({ length: 7 }, (_, i) => addDaysStr(date, i - 1));
 
@@ -94,7 +94,7 @@ export function Agenda() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-auto text-2xl font-extrabold first-letter:uppercase">{day}</h1>
+        <h1 className="mr-auto text-2xl font-bold first-letter:uppercase">{day}</h1>
         {units.length > 1 && <Select aria-label="Unidade" value={unit?.id} onChange={(e) => setUnitId(e.target.value)} className="max-w-44">{units.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</Select>}
         {can("agenda.write") && <Button onClick={() => setShowNew(true)}><Plus size={16} className="mr-1 inline" />Novo</Button>}
       </div>

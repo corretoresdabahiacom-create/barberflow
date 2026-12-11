@@ -38,14 +38,14 @@ export function Comandas() {
   if (!unit) return <Notice>Nenhuma unidade disponível.</Notice>;
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2"><h1 className="mr-auto text-2xl font-extrabold">Comandas</h1>
+      <div className="flex flex-wrap items-center gap-2"><h1 className="mr-auto text-2xl font-bold">Comandas</h1>
         {units.length > 1 && <Select aria-label="Unidade" value={unit.id} onChange={(e) => setUnitId(e.target.value)} className="max-w-44">{units.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</Select>}
       </div>
       {error && <Notice kind="error">{error}</Notice>}
       {late > 0 && <Notice kind="warn"><span className="inline-flex items-center gap-1.5"><AlertTriangle size={15} /><b>{late}</b> {late === 1 ? "comanda aberta há mais de 1 dia" : "comandas abertas há mais de 1 dia"}. Conclua, marque falta ou cancele para o faturamento ficar certo.</span></Notice>}
       <div className="grid grid-cols-2 gap-2 text-center">
-        <button onClick={() => setTab("open")} aria-pressed={tab === "open"} className={`glass !rounded-2xl p-2 ${tab === "open" ? "!border-amber" : ""}`}><div className="text-2xl font-extrabold">{open.length}</div><div className="text-xs text-mute">Abertas</div></button>
-        <button onClick={() => setTab("closed")} aria-pressed={tab === "closed"} className={`glass !rounded-2xl p-2 ${tab === "closed" ? "!border-amber" : ""}`}><div className="text-2xl font-extrabold">{closed.length}</div><div className="text-xs text-mute">Fechadas (7 dias)</div></button>
+        <button onClick={() => setTab("open")} aria-pressed={tab === "open"} className={`glass !rounded-2xl p-2 ${tab === "open" ? "!border-amber" : ""}`}><div className="text-2xl font-bold">{open.length}</div><div className="text-xs text-mute">Abertas</div></button>
+        <button onClick={() => setTab("closed")} aria-pressed={tab === "closed"} className={`glass !rounded-2xl p-2 ${tab === "closed" ? "!border-amber" : ""}`}><div className="text-2xl font-bold">{closed.length}</div><div className="text-xs text-mute">Fechadas (7 dias)</div></button>
       </div>
       {list === null ? <Spinner /> : rows.length === 0 ? <Notice>{tab === "open" ? "Nenhuma comanda aberta. 👏" : "Nada fechado nos últimos 7 dias."}</Notice> : rows.map((a) => {
         const days = Math.floor((now - Date.parse(a.starts_at)) / DAY);

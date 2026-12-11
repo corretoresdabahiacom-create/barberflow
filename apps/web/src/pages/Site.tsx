@@ -19,7 +19,7 @@ export default function Site() {
     document.title = `${d.content.headline} | ${d.organizationName}`;
     return () => applyAppearance(null);
   }, [d]);
-  if (missing) return <main className="mx-auto max-w-md p-8 text-center"><h1 className="text-2xl font-extrabold">Site não encontrado</h1><p className="mt-2 text-mute">Este endereço não está publicado.</p></main>;
+  if (missing) return <main className="mx-auto max-w-md p-8 text-center"><h1 className="text-2xl font-bold">Site não encontrado</h1><p className="mt-2 text-mute">Este endereço não está publicado.</p></main>;
   if (!d) return <Spinner />;
   return <SiteView content={d.content} data={d} bannerSrc={d.bannerUrl} gallery={d.gallery} bookingHref={d.bookingSlug ? `/b/${d.bookingSlug}` : "/"} />;
 }

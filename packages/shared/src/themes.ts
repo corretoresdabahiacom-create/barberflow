@@ -5,7 +5,7 @@ export const DEFAULT_THEME: ThemeId = "premium-dark";
 
 export interface ThemeInfo { id: ThemeId; label: string; description: string; dark: boolean; bg: string; card: string; text: string; accent: string; accent2: string }
 export const THEMES: ThemeInfo[] = [
-  { id: "premium-dark", label: "Premium Dark", description: "Preto e grafite com detalhes dourados.", dark: true, bg: "#14110f", card: "#26211d", text: "#f6efe4", accent: "#f2b134", accent2: "#c98f1c" },
+  { id: "premium-dark", label: "Apple Premium Dark", description: "Preto profundo com verde esmeralda, estilo Apple.", dark: true, bg: "#090b0a", card: "#171d19", text: "#f5f7f5", accent: "#19b978", accent2: "#159d67" },
   { id: "modern-light", label: "Modern Light", description: "Claro, minimalista e limpo.", dark: false, bg: "#f4f5f7", card: "#ffffff", text: "#1b1f27", accent: "#2f6fed", accent2: "#1d4fc4" },
   { id: "black-red", label: "Black Red", description: "Preto marcante com vermelho de destaque.", dark: true, bg: "#0b0b0c", card: "#1a1a1d", text: "#f5f5f5", accent: "#e5383b", accent2: "#a4161a" },
   { id: "elegant-wood", label: "Elegant Wood", description: "Madeira, marrom e bege: clássico de barbearia.", dark: true, bg: "#21160f", card: "#3a2619", text: "#f3e6d3", accent: "#d4a373", accent2: "#a9744b" },
