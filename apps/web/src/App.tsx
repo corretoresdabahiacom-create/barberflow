@@ -10,13 +10,13 @@ import { Privacy, Terms } from "./pages/Legal";
 import { Login } from "./pages/Login";
 import { Platform } from "./pages/Platform";
 import { ManageAppointment, PublicBooking } from "./pages/PublicBooking";
-import Site from "./pages/Site";
+import Site, { hostedSlug } from "./pages/Site";
 
 export function App() {
   return (
     <>
       <Routes>
-        <Route path="/" element={<Landing />} />
+        <Route path="/" element={hostedSlug() ? <Site hosted /> : <Landing />} />
         <Route path="/entrar" element={<Login />} />
         <Route path="/b/:slug" element={<PublicBooking />} />
         <Route path="/s/:slug" element={<Site />} />

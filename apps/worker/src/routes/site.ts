@@ -47,6 +47,7 @@ siteRoutes.get("/site", async (c) => {
     } : null,
     suggestion: defaultContent(data.organizationName, data.branding.tagline, firstUnit?.phone ?? null, firstUnit?.address ?? null),
     suggestedSlug: firstUnit?.slug ?? null,
+    siteBaseDomain: (c.env.SITE_BASE_DOMAIN ?? "").trim() || null,
     images: await imagesOf(c, org.id, true),
     data,
   });

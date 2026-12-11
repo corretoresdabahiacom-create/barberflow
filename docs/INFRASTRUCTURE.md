@@ -74,3 +74,12 @@ O job `deploy` de `.github/workflows/ci.yml` roda em push na `main` depois dos t
 
 ## 2e. Segredo das chaves de IA
 Para o painel guardar chaves de IA, crie o Secret `AI_KEY_SECRET` (32+ caracteres aleatórios, ex.: `openssl rand -base64 32`) em Workers → barberflow → Settings → Variables and Secrets. Não coloque em `vars` do wrangler.jsonc. Guarde uma cópia no seu gerenciador de senhas: se for perdido, as chaves salvas precisam ser recadastradas.
+
+## Endereço próprio dos sites (slug.seudominio.com.br)
+Uma vez só (depois vale para todas as barbearias, sem DNS por cliente):
+1. Tenha um domínio (o único custo possível; `workers.dev` não aceita subdomínios curinga) e adicione-o ao Cloudflare (plano gratuito).
+2. DNS do domínio → Add record: tipo **AAAA**, nome `*`, valor `100::`, **Proxied (nuvem laranja)**.
+3. Workers & Pages → barberflow → Settings → Domains & Routes → Add → **Route**: `*.seudominio.com.br/*`, zona do domínio.
+4. Em Variables, crie `SITE_BASE_DOMAIN` = `seudominio.com.br` (sem https), tipo Text.
+5. (Se for usar o app no mesmo domínio) adicione também `app.seudominio.com.br` como Custom Domain e o autorize em Firebase Auth → Settings → Authorized domains; coloque-o em `PUBLIC_BASE_URL`.
+SSL: o Universal SSL já cobre `*.seudominio.com.br`. No app, Site da barbearia mostra o endereço novo automaticamente.

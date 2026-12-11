@@ -200,3 +200,22 @@ describe("site da barbearia", () => {
     expect(html).toContain("&lt;b&gt;");
   });
 });
+
+describe("subdomínio próprio do site (slug.domínio)", () => {
+  it("siteSubdomain só aceita um rótulo válido sob o domínio configurado", async () => {
+    const { siteSubdomain } = await import("../src/app");
+    expect(siteSubdomain("joao-barbearia.exemplo.com.br", "exemplo.com.br")).toBe("joao-barbearia");
+    expect(siteSubdomain("JOAO.exemplo.com.br:443", "exemplo.com.br")).toBe("joao");
+    expect(siteSubdomain("www.exemplo.com.br", "exemplo.com.br")).toBeNull(); // reservado
+    expect(siteSubdomain("app.exemplo.com.br", "exemplo.com.br")).toBeNull();
+    expect(siteSubdomain("exemplo.com.br", "exemplo.com.br")).toBeNull(); // raiz
+    expect(siteSubdomain("a.b.exemplo.com.br", "exemplo.com.br")).toBeNull(); // só 1 nível
+    expect(siteSubdomain("x.outro.com", "exemplo.com.br")).toBeNull();
+    expect(siteSubdomain("joao.exemplo.com.br", "")).toBeNull(); // recurso desligado
+    expect(siteSubdomain("joao.exemplo.com.br", undefined)).toBeNull();
+  });
+  it("GET /site informa o domínio base (nulo enquanto não configurado)", async () => {
+    const S = await createShop("sd");
+    expect((await api("GET", `/api/orgs/${S.orgId}/site`, { token: S.ownerToken })).body.siteBaseDomain).toBeNull();
+  });
+});

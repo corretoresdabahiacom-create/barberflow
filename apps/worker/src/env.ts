@@ -22,6 +22,8 @@ export interface Env {
   UNSUBSCRIBE_SECRET?: string;
   /** URL pública do app (https://...), usada nos links dos e-mails de campanha. */
   PUBLIC_BASE_URL?: string;
+  /** Domínio próprio para os sites das barbearias: com "exemplo.com.br", cada site vira slug.exemplo.com.br (DNS curinga + rota do Worker). Vazio = só /s/slug. */
+  SITE_BASE_DOMAIN?: string;
   /** E-mails (verificados) dos administradores da plataforma, separados por vírgula. Vazio = ninguém. */
   PLATFORM_ADMIN_EMAILS?: string;
   /** Segredo (>= 32 caracteres) que cifra as chaves de IA cadastradas no painel. Sem ele, o painel não aceita chaves. */

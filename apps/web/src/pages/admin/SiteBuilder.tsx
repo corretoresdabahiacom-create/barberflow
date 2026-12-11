@@ -8,7 +8,7 @@ import { orgPath, useAdmin } from "./ctx";
 interface Img { id: string; kind: "banner" | "gallery"; src: string }
 interface State {
   site: { slug: string; status: "draft" | "published"; publishedAt: string | null; draft: SiteContent; hasChanges: boolean } | null;
-  suggestion: SiteContent; suggestedSlug: string | null; images: Img[]; data: SiteData;
+  suggestion: SiteContent; suggestedSlug: string | null; siteBaseDomain: string | null; images: Img[]; data: SiteData;
 }
 
 /** Reduz a foto no navegador (largura máx. 1000 px) até caber no limite do servidor. */
@@ -60,7 +60,7 @@ export function SiteBuilder() {
             <li>{st.data.services.length} serviços com preço · {st.data.team.length} profissionais</li>
             <li>{st.data.units[0]?.address ?? "Endereço ainda não cadastrado"} · {st.data.units[0]?.phone ?? "telefone não cadastrado"}</li>
           </ul>
-          <Field label="Endereço do site" hint={`naregua… /s/${slug || "seu-nome"}. Só letras minúsculas, números e hífen.`}>
+          <Field label="Endereço do site" hint={`${st.siteBaseDomain ? `https://${slug || "seu-nome"}.${st.siteBaseDomain}` : `${location.origin}/s/${slug || "seu-nome"}`} — só letras minúsculas, números e hífen.`}>
             <Input value={slug} onChange={(e) => setSlug(slugify(e.target.value))} placeholder="minha-barbearia" />
           </Field>
           <Button disabled={busy || slug.length < 3} onClick={async () => { if (await run(() => api(base, { method: "POST", auth: true, body: { slug } }))) await load(); }}>Criar site</Button>
@@ -74,7 +74,7 @@ export function SiteBuilder() {
   const imgs = st.images;
   const banner = imgs.find((i) => i.id === draft.bannerImageId) ?? imgs.find((i) => i.kind === "banner");
   const gallery = imgs.filter((i) => i.kind === "gallery");
-  const url = `${location.origin}/s/${site.slug}`;
+  const url = st.siteBaseDomain ? `https://${site.slug}.${st.siteBaseDomain}` : `${location.origin}/s/${site.slug}`;
   const saveDraft = async () => { if (await run(() => api(`${base}/draft`, { method: "PUT", auth: true, body: draft }))) { setMsg("Rascunho salvo."); await load(); return true; } return false; };
   const move = (i: number, d: -1 | 1) => { const a = [...draft.sections]; const j = i + d; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j]!, a[i]!]; set({ sections: a }); };
   const upload = async (kind: "banner" | "gallery", f: File | undefined) => {

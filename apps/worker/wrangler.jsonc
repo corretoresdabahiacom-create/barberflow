@@ -25,6 +25,7 @@
     "APP_NAME": "NaRégua",
     "FIREBASE_PROJECT_ID": "barberflow-1d257",
     "TURNSTILE_SITE_KEY": "0x4AAAAAAGkpGcI9yRkIZU-r",
-    "ALLOWED_ORIGINS": ""
+    "ALLOWED_ORIGINS": "",
+    "SITE_BASE_DOMAIN": ""
   }
 }

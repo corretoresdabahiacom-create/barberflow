@@ -8,8 +8,13 @@ import { applyAppearance } from "../lib/theme";
 type Payload = SiteData & { content: SiteContent; bannerUrl: string | null; gallery: string[]; bookingSlug: string | null };
 
 /** Site público da barbearia (/s/:slug). */
-export default function Site() {
-  const { slug = "" } = useParams();
+/** Subdomínio da própria barbearia: o servidor injeta o slug e a origem do app no HTML. */
+export const hostedSlug = (): string | null => document.querySelector('meta[name="site-slug"]')?.getAttribute("content") || null;
+const appOrigin = (): string => document.querySelector('meta[name="app-origin"]')?.getAttribute("content") || "";
+
+export default function Site({ hosted = false }: { hosted?: boolean }) {
+  const params = useParams();
+  const slug = hosted ? hostedSlug() ?? "" : params.slug ?? "";
   const [d, setD] = useState<Payload | null>(null);
   const [missing, setMissing] = useState(false);
   useEffect(() => { api<Payload>(`/public/sites/${slug}`).then(setD).catch(() => setMissing(true)); }, [slug]);
@@ -21,5 +26,5 @@ export default function Site() {
   }, [d]);
   if (missing) return <main className="mx-auto max-w-md p-8 text-center"><h1 className="text-2xl font-bold">Site não encontrado</h1><p className="mt-2 text-mute">Este endereço não está publicado.</p></main>;
   if (!d) return <Spinner />;
-  return <SiteView content={d.content} data={d} bannerSrc={d.bannerUrl} gallery={d.gallery} bookingHref={d.bookingSlug ? `/b/${d.bookingSlug}` : "/"} />;
+  return <SiteView content={d.content} data={d} bannerSrc={d.bannerUrl} gallery={d.gallery} bookingHref={d.bookingSlug ? `${hosted ? appOrigin() : ""}/b/${d.bookingSlug}` : "/"} />;
 }
