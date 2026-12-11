@@ -103,6 +103,13 @@ publicRoutes.get("/units/:slug/card", async (c) => {
     .first<{ accent: string; tagline: string | null; logo: string | null; theme: string; custom: string | null }>();
   const site = await c.env.DB.prepare("SELECT slug, published FROM org_sites WHERE organization_id = ? AND status = 'published'").bind(unit.organization_id)
     .first<{ slug: string; published: string | null }>();
+  // Serviços em destaque (nomes apenas, o mesmo que a página de agendamento já divulga) para o verso do cartão impresso.
+  const svcs = (await c.env.DB.prepare(
+    `SELECT DISTINCT s.name FROM services s
+       JOIN professional_services ps ON ps.service_id = s.id AND ps.organization_id = s.organization_id
+       JOIN professionals p ON p.id = ps.professional_id AND p.organization_id = s.organization_id AND p.status = 'active'
+      WHERE s.organization_id = ? AND s.status = 'active' ORDER BY s.featured DESC, s.name LIMIT 5`,
+  ).bind(unit.organization_id).all<{ name: string }>()).results.map((r) => r.name);
   const def = defaultContent(org?.name ?? unit.name, brand?.tagline ?? null, unit.phone, unit.address);
   let ct = def;
   if (site?.published) { try { const p = contentSchema.safeParse(JSON.parse(site.published)); if (p.success) ct = p.data; } catch { /* conteúdo inválido: usa o padrão */ } }
@@ -110,7 +117,7 @@ publicRoutes.get("/units/:slug/card", async (c) => {
   return c.json({
     name: org?.name ?? unit.name, unitName: unit.name, tagline: brand?.tagline ?? null, logo: brand?.logo ?? null, ...appearanceOf(brand),
     phone: unit.phone, whatsapp: ct.whatsapp ?? def.whatsapp, instagram: ct.instagram, facebook: ct.facebook,
-    address: unit.address ?? ct.address, hoursNote: ct.hoursNote, bookingSlug: unit.slug, siteSlug: site?.published ? site.slug : null,
+    address: unit.address ?? ct.address, hoursNote: ct.hoursNote, services: svcs, bookingSlug: unit.slug, siteSlug: site?.published ? site.slug : null,
   });
 });
 

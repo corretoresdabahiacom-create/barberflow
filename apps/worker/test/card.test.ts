@@ -18,6 +18,7 @@ describe("cartão digital da barbearia (/k/:slug)", () => {
     expect(r.body.whatsapp).toBe("5571988887777");
     expect(r.body.address).toBe("Rua A, 10 - Salvador");
     expect(r.body.theme).toBeTruthy();
+    expect(r.body.services).toEqual(["Corte"]);
     expect(JSON.stringify(r.body)).not.toMatch(/customer|email|token/i);
   });
 

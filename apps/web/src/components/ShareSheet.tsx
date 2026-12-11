@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Copy, Download, ExternalLink, Share2, X } from "lucide-react";
+import { Copy, Download, ExternalLink, Printer, Share2, X } from "lucide-react";
 import { Button, Notice, Spinner } from "./ui";
 import { api, errMsg } from "../lib/api";
-import { cardSvg, shareOrCopy, svgToPng, type CardInfo } from "../lib/cardImage";
+import { cardBackSvg, cardSvg, printCard, shareOrCopy, svgToPng, type CardInfo } from "../lib/cardImage";
 
 type Tab = "link" | "card";
 
@@ -13,6 +13,7 @@ export function ShareSheet({ open, onClose, orgName, unitSlug }: { open: boolean
   const [err, setErr] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [side, setSide] = useState<"front" | "back">("front");
   const box = useRef<HTMLDivElement>(null);
   const bookingUrl = `${location.origin}/b/${unitSlug}`;
   const cardUrl = `${location.origin}/k/${unitSlug}`;
@@ -30,7 +31,9 @@ export function ShareSheet({ open, onClose, orgName, unitSlug }: { open: boolean
     api<CardInfo>(`/public/units/${unitSlug}/card`).then(setInfo).catch((e) => setErr(errMsg(e)));
   }, [open, tab, info, unitSlug]);
 
-  const svg = useMemo(() => (info ? cardSvg(info, cardUrl) : ""), [info, cardUrl]);
+  const front = useMemo(() => (info ? cardSvg(info, cardUrl) : ""), [info, cardUrl]);
+  const back = useMemo(() => (info ? cardBackSvg(info, cardUrl) : ""), [info, cardUrl]);
+  const svg = side === "back" ? back : front;
   const flash = (m: string) => { setNote(m); setTimeout(() => setNote(""), 2500); };
 
   async function shareLink() {
@@ -53,10 +56,16 @@ export function ShareSheet({ open, onClose, orgName, unitSlug }: { open: boolean
     setBusy(true);
     try {
       const url = URL.createObjectURL(await svgToPng(svg));
-      const a = document.createElement("a"); a.href = url; a.download = `cartao-${unitSlug}.png`;
+      const a = document.createElement("a"); a.href = url; a.download = `cartao-${unitSlug}-${side === "back" ? "verso" : "frente"}.png`;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 2000);
     } catch (e) { setErr(errMsg(e)); } finally { setBusy(false); }
+  }
+
+  async function print() {
+    if (!front) return;
+    setBusy(true);
+    try { await printCard(await svgToPng(front), await svgToPng(back)); } catch (e) { setErr(errMsg(e)); } finally { setBusy(false); }
   }
 
   if (!open) return null;
@@ -92,16 +101,20 @@ export function ShareSheet({ open, onClose, orgName, unitSlug }: { open: boolean
             {!info && !err && <Spinner />}
             {info && (
               <>
-                <img src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`} alt={`Cartão da ${info.name} com QR Code`} className="w-full rounded-2xl border border-line" />
+                <div role="group" aria-label="Lado do cartão" className="grid grid-cols-2 gap-2">
+                  {([["front", "Frente"], ["back", "Verso"]] as ["front" | "back", string][]).map(([k, t]) => <button key={k} type="button" aria-pressed={side === k} onClick={() => setSide(k)} className={`pill min-h-11 justify-center ${side === k ? "pill-on" : ""}`}>{t}</button>)}
+                </div>
+                <img src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`} alt={`${side === "back" ? "Verso" : "Frente"} do cartão da ${info.name}`} className="w-full rounded-2xl border border-line" />
                 <div className="flex flex-wrap gap-2">
                   <Button className="flex-1" disabled={busy} onClick={() => void shareCard()}><Share2 size={16} className="mr-1.5 inline" />{busy ? "Gerando…" : note || "Compartilhar cartão"}</Button>
                   <Button variant="ghost" disabled={busy} onClick={() => void downloadCard()}><Download size={16} className="mr-1.5 inline" />Imagem</Button>
+                  <Button variant="ghost" disabled={busy} onClick={() => void print()}><Printer size={16} className="mr-1.5 inline" />Imprimir</Button>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Button variant="ghost" onClick={() => void copy(cardUrl)}><Copy size={16} className="mr-1.5 inline" />Copiar link do cartão</Button>
                   <a href={cardUrl} target="_blank" rel="noreferrer"><Button variant="ghost"><ExternalLink size={16} className="mr-1.5 inline" />Abrir cartão</Button></a>
                 </div>
-                <p className="text-xs text-mute">O cartão usa o visual público da barbearia (Aparência → Página pública). O cliente agenda, chama no WhatsApp, vê o mapa e salva o contato. Contatos e redes vêm do seu site; edite em Site.</p>
+                <p className="text-xs text-mute">Imprimir gera frente e verso em 90 × 50 mm. O cartão usa o visual público da barbearia (Aparência → Página pública). O cliente agenda, chama no WhatsApp, vê o mapa e salva o contato. Contatos e redes vêm do seu site; edite em Site.</p>
               </>
             )}
           </div>

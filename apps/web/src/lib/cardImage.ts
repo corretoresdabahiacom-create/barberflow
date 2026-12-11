@@ -6,7 +6,7 @@ export interface CardInfo {
   name: string; unitName: string; tagline: string | null; logo: string | null;
   theme?: string; custom?: CustomAppearance | null;
   phone: string | null; whatsapp: string | null; instagram: string | null; facebook: string | null;
-  address: string | null; hoursNote: string | null; bookingSlug: string; siteSlug: string | null;
+  address: string | null; hoursNote: string | null; services?: string[]; bookingSlug: string; siteSlug: string | null;
 }
 
 const W = 1063, H = 591; // 90 x 50 mm a 300 dpi, igual ao cartão impresso
@@ -67,6 +67,47 @@ ${tag.map((l, i) => `<text x="64" y="${nameY + nameLines.length * (nameSize + 8)
 ${qrPaths(url, qrX + 20, qrY + 20, 290, "#14110f")}
 <text x="${qrX + 165}" y="${qrY + 330 + 46}" text-anchor="middle" font-size="26" font-weight="600" fill="${P.fg}" ${FONT}>Aponte a câmera e agende</text>
 </svg>`;
+}
+
+
+const phoneFmt = (p?: string | null) => { const d = (p ?? "").replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, ""); return d.length === 11 ? `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}` : d.length === 10 ? `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}` : ""; };
+
+/** Verso do cartão (90 × 50 mm): serviços em destaque à esquerda; telefone, WhatsApp, Instagram, endereço e horário à direita. */
+export function cardBackSvg(info: CardInfo, url: string): string {
+  const P = cardPalette(info.theme, info.custom);
+  const rows: [string, string][] = [];
+  const ph = phoneFmt(info.phone), wa = phoneFmt(info.whatsapp);
+  if (wa) rows.push(["WhatsApp", wa]);
+  if (ph && ph !== wa) rows.push(["Telefone", ph]);
+  if (info.instagram) rows.push(["Instagram", `@${info.instagram}`]);
+  if (info.address) rows.push(["Endereço", wrap(info.address, 30, 2).join("\n")]);
+  if (info.hoursNote) rows.push(["Horário", wrap(info.hoursNote, 30, 2).join("\n")]);
+  let y = 110;
+  const right = rows.slice(0, 5).map(([k, v]) => {
+    const lines = v.split("\n");
+    const out = `<text x="560" y="${y}" font-size="20" font-weight="700" letter-spacing="2" fill="${P.ac}" ${FONT}>${esc(k.toUpperCase())}</text>${lines.map((l, i) => `<text x="560" y="${y + 32 + i * 30}" font-size="26" fill="${P.fg}" ${FONT}>${esc(l)}</text>`).join("")}`;
+    y += 32 + lines.length * 30 + 24;
+    return out;
+  }).join("");
+  const svcs = (info.services ?? []).slice(0, 5);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+<rect width="${W}" height="${H}" fill="${P.bg}"/><rect width="16" height="${H}" fill="${P.ac}"/>
+<text x="64" y="110" font-size="20" font-weight="700" letter-spacing="2" fill="${P.ac}" ${FONT}>SERVIÇOS</text>
+${svcs.length ? svcs.map((s, i) => `<circle cx="72" cy="${166 + i * 56 - 8}" r="7" fill="${P.ac}"/><text x="94" y="${166 + i * 56}" font-size="32" font-weight="600" fill="${P.fg}" ${FONT}>${esc(wrap(s, 24, 1)[0] ?? "")}</text>`).join("") : `<text x="64" y="166" font-size="30" fill="${P.muted}" ${FONT}>Corte, barba e muito mais.</text>`}
+<line x1="520" y1="90" x2="520" y2="${H - 90}" stroke="${P.muted}" stroke-opacity=".35" stroke-width="2"/>
+${right}
+<text x="64" y="${H - 48}" font-size="22" font-weight="600" fill="${P.fg}" ${FONT}>${esc(shortUrl(url))}</text>
+</svg>`;
+}
+
+/** Imprime frente e verso (90 × 50 mm, uma por página) pelo diálogo do navegador. */
+export async function printCard(front: Blob, back: Blob): Promise<void> {
+  const toUrl = (b: Blob) => new Promise<string>((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => bad(new Error("Falha ao preparar a impressão.")); r.readAsDataURL(b); });
+  const [a, b] = await Promise.all([toUrl(front), toUrl(back)]);
+  const w = window.open("", "_blank");
+  if (!w) throw new Error("O navegador bloqueou a janela de impressão. Permita pop-ups e tente de novo.");
+  w.document.write(`<!doctype html><title>Cartão — frente e verso</title><style>@page{size:90mm 50mm;margin:0}body{margin:0}img{display:block;width:90mm;height:50mm;page-break-after:always}@media screen{body{background:#eee;padding:16px}img{margin:0 auto 16px;box-shadow:0 2px 12px #0003}}</style><img src="${a}" alt="Frente"><img src="${b}" alt="Verso"><script>onload=()=>setTimeout(()=>print(),300)<\/script>`);
+  w.document.close();
 }
 
 /** Converte o SVG em PNG (no navegador) para compartilhar ou baixar. */
