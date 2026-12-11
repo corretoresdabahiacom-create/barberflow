@@ -106,3 +106,6 @@ Decisão: o layout padrão passa a seguir a paleta oficial (fundo #090B0A, super
 
 ## ADR-032: Estúdio do profissional (IA sobre foto do cliente)
 Decisão: `studio.use` (owner, unit_admin, manager, barber) + `POST /api/orgs/:id/studio/analyze`, reaproveitando `withAi` (cota/consentimento/gate `style_enabled`) e a cadeia de provedores com visão. Tom de pele é entrada do profissional ou descrição visual só para contraste; sem inferir raça/etnia. Provedor usado é devolvido, mostrado e auditado. Simulação visual (foto editada) do repositório Style não foi incorporada por custo; fica como evolução se houver modelo de imagem gratuito.
+
+## ADR-033: Chaves de IA obrigatórias na criação da barbearia
+Ao criar a barbearia, o painel bloqueia as demais telas (para o proprietário) com o passo "Configure a IA da sua barbearia" até haver ao menos um provedor/chave cadastrado (cifrado, por organização, já existente em `ai_providers`); "Concluir" liga a IA e o Monte seu visual. Só é possível pular se o servidor não puder guardar chaves (`AI_KEY_SECRET` ausente). O marcador fica no navegador (`naregua:ai-setup:<orgId>`); é uma regra de fluxo de tela, não uma barreira do servidor, para não impedir uso das demais funções por API.

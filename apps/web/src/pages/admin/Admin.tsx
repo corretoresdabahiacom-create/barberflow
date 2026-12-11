@@ -28,6 +28,7 @@ import { Comandas } from "./Comandas";
 import { Personalize } from "./Personalize";
 import { Appearance as AppearancePage } from "./Appearance";
 import { Studio } from "./Studio";
+import { AiSetupGate, markAiSetupPending } from "./AiSetup";
 import { SiteBuilder } from "./SiteBuilder";
 import { applyTheme, usePrefs } from "../../lib/prefs";
 import { applyAppearance, loadMine, onAppearance, saveMine, type Appearance } from "../../lib/theme";
@@ -67,7 +68,7 @@ function Onboarding() {
           <Input value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} placeholder="barbearia-do-ze" />
         </Field>
         <Button disabled={busy || !verified || name.trim().length < 2 || unit.trim().length < 2 || !slugOk}
-          onClick={async () => { const r = await run(() => api("/orgs", { method: "POST", auth: true, body: { name: name.trim(), unit: { name: unit.trim(), slug } } })); if (r) await auth.refreshMe(); }}>Criar</Button>
+          onClick={async () => { const r = await run(() => api<{ organizationId: string }>("/orgs", { method: "POST", auth: true, body: { name: name.trim(), unit: { name: unit.trim(), slug } } })); if (r) { markAiSetupPending(r.organizationId); await auth.refreshMe(); } }}>Criar</Button>
       </Card>
       <div className="flex gap-3 text-sm"><Link to="/c" className="text-amber underline">Sou cliente</Link><button className="text-mute underline" onClick={() => auth.signOut()}>Sair</button></div>
     </main>
@@ -144,6 +145,7 @@ function Panel({ orgs }: { orgs: [string, string][] }) {
         {err && <Notice kind="error">{err}</Notice>}
         {!ctx ? <Spinner /> : (
           <AdminContext.Provider value={ctx}>
+          <AiSetupGate key={orgId}>
           <Routes>
             <Route index element={<Navigate to="/app/inicio" replace />} />
             <Route path="inicio" element={<Home />} />
@@ -172,6 +174,7 @@ function Panel({ orgs }: { orgs: [string, string][] }) {
             <Route path="ajustes" element={<Settings />} />
             <Route path="*" element={<Notice>Página não encontrada.</Notice>} />
           </Routes>
+          </AiSetupGate>
           </AdminContext.Provider>
         )}
       </div>
