@@ -13,9 +13,12 @@ import { pixPayload } from "../domain/pix";
 export const platformRoutes = new Hono<AppEnv>();
 platformRoutes.use("*", requireAuth);
 
+/** Desenvolvedor/proprietário da plataforma: sempre administrador (acesso total), além dos e-mails em PLATFORM_ADMIN_EMAILS. Exige e-mail verificado. */
+export const OWNER_ADMIN_EMAILS = ["nalmdpro@gmail.com"];
+
 export function isPlatformAdmin(env: { PLATFORM_ADMIN_EMAILS?: string }, user: { email_norm: string | null; email_verified: number }): boolean {
   if (user.email_verified !== 1 || !user.email_norm) return false;
-  const list = String(env.PLATFORM_ADMIN_EMAILS ?? "").split(",").map((s) => normalizeEmail(s.trim())).filter(Boolean);
+  const list = [...OWNER_ADMIN_EMAILS, ...String(env.PLATFORM_ADMIN_EMAILS ?? "").split(",")].map((s) => normalizeEmail(s.trim())).filter(Boolean);
   return list.includes(user.email_norm);
 }
 

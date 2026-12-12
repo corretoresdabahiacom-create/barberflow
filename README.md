@@ -26,7 +26,7 @@ scripts/      deploy gratuito na Cloudflare
 ## Rodar localmente
 ```bash
 corepack enable && pnpm install
-pnpm test                 # 269 testes da API (workerd + D1 local)
+pnpm test                 # 270 testes da API (workerd + D1 local)
 pnpm typecheck && pnpm build
 cd apps/worker && pnpm db:migrate:local
 # terminal 1:  pnpm dev:worker      (http://localhost:8787, serve também o front buildado)

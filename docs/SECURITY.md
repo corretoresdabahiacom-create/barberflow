@@ -52,7 +52,7 @@ Conferido nesta rodada:
 - `requireOrg` resolve a organização pelos vínculos do usuário (ID da URL não autoriza); recurso de outra org responde 404.
 - API: `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Cache-Control: no-store`, CORS por lista (`ALLOWED_ORIGINS`), corpo limitado a 64 KB, erros internos sem detalhe.
 - Estático (`_headers`): CSP restritiva. Ampliada para os domínios do reCAPTCHA do Firebase Auth (projetos novos podem exigir) — mantém `object-src 'none'`, `frame-ancestors 'none'`.
-- Criar barbearia exige e-mail verificado; administração da plataforma só por e-mail verificado em `PLATFORM_ADMIN_EMAILS` (404 para os demais).
+- Criar barbearia exige e-mail verificado; administração da plataforma só por e-mail verificado: o do desenvolvedor (nalmdpro@gmail.com, fixo no código) e os de `PLATFORM_ADMIN_EMAILS` (404 para os demais).
 
 Limitações assumidas (não resolvidas):
 - Rate limit em memória por isolate é best-effort; a barreira forte é Turnstile + limites no banco. Para limite global, usar a regra de rate limiting da Cloudflare (plano gratuito permite 1 regra).

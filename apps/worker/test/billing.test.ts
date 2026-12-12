@@ -219,3 +219,15 @@ describe("configurações de pagamento", () => {
     expect(plan.body.billing.pixCopyPaste).toContain("5406250.00");
   });
 });
+
+describe("administrador da plataforma", () => {
+  it("o e-mail do desenvolvedor tem acesso total ao painel; mesmo e-mail sem verificação não", async () => {
+    const dev = await signToken({ uid: "dev-owner", email: "NalmdPro@Gmail.com", verified: true });
+    expect((await api("GET", "/api/platform/dashboard", { token: dev })).status).toBe(200);
+    expect((await api("GET", "/api/platform/subscriptions", { token: dev })).status).toBe(200);
+    expect((await api("GET", "/api/platform/users", { token: dev })).status).toBe(200);
+    expect((await api("GET", "/api/platform/settings", { token: dev })).status).toBe(200);
+    const fake = await signToken({ uid: "dev-fake", email: "nalmdpro@gmail.com", verified: false });
+    expect((await api("GET", "/api/platform/dashboard", { token: fake })).status).toBe(404);
+  });
+});
