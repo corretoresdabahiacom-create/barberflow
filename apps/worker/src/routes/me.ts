@@ -1,3 +1,4 @@
+import { loadSettings, paymentInfo } from "../domain/billing";
 import { Hono } from "hono";
 import { z } from "zod";
 import { normalizeEmail, normalizePhone, ROLE_PERMISSIONS, type Role } from "@naregua/shared";
@@ -77,6 +78,14 @@ meRoutes.get("/", async (c) => {
   )
     .bind(user.id)
     .all<{ id: string; organization_id: string; organization_name: string; unit_id: string | null; unit_name: string | null; unit_slug: string | null; role: Role; can_receive_payments: number }>();
+  // Contas suspensas das quais o usuário é proprietário: a tela mostra como regularizar (PIX/WhatsApp) em vez de "sumir".
+  const { results: sus } = await c.env.DB.prepare(
+    `SELECT o.id AS id, o.name AS name, o.suspended_reason AS reason, COALESCE(p.price_cents, 25000) AS price_cents, COALESCE(p.name, 'Básico') AS plan_name, s.valid_until AS valid_until
+       FROM memberships m JOIN organizations o ON o.id = m.organization_id AND o.status = 'suspended'
+       LEFT JOIN org_subscriptions s ON s.organization_id = o.id LEFT JOIN plans p ON p.id = s.plan_id
+      WHERE m.user_id = ? AND m.role = 'owner' AND m.status = 'active'`,
+  ).bind(user.id).all<{ id: string; name: string; reason: string | null; price_cents: number; plan_name: string; valid_until: string | null }>();
+  const settings = sus.length ? await loadSettings(c.env.DB) : {};
   const links = await c.env.DB.prepare("SELECT COUNT(*) AS n FROM customer_accounts WHERE user_id = ?").bind(user.id).first<{ n: number }>();
 
   c.header("Cache-Control", "no-store");
@@ -87,6 +96,7 @@ meRoutes.get("/", async (c) => {
       unitName: m.unit_name, unitSlug: m.unit_slug, role: m.role,
       permissions: [...ROLE_PERMISSIONS[m.role], ...(m.can_receive_payments ? ["payment.create"] : [])],
     })),
+    suspendedOrganizations: sus.map((o) => ({ id: o.id, name: o.name, reason: o.reason, planName: o.plan_name, priceCents: o.price_cents, validUntil: o.valid_until, billing: paymentInfo(settings, o.price_cents, o.id) })),
     customerLinks: links?.n ?? 0,
   });
 });

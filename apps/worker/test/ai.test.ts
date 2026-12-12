@@ -84,12 +84,15 @@ describe("IA assistiva: ligar/desligar, permissões e cota", () => {
     expect(res.filter((r) => r.status === 429)).toHaveLength(4);
   });
 
-  it("limite efetivo = menor entre a cota da organização e a do plano", async () => {
+  it("limite efetivo = menor entre a cota da organização e a do plano (Básico 10, Profissional 20, Premium 30 por dia)", async () => {
     await enable(S, 1000);
-    const st = await api("GET", `${o}/ai`, { token: S.ownerToken });
-    expect(st.body.orgDailyQuota).toBe(1000);
-    expect(st.body.planDailyQuota).toBe(10); // placeholder do plano gratuito
-    expect(st.body.effectiveDailyQuota).toBe(10);
+    for (const [plan, quota] of [["basico", 10], ["profissional", 20], ["premium", 30]] as const) {
+      await E.DB.prepare("UPDATE org_subscriptions SET plan_id = ? WHERE organization_id = ?").bind(plan, S.orgId).run();
+      const st = await api("GET", `${o}/ai`, { token: S.ownerToken });
+      expect(st.body.orgDailyQuota).toBe(1000);
+      expect(st.body.planDailyQuota).toBe(quota);
+      expect(st.body.effectiveDailyQuota).toBe(quota);
+    }
   });
 
   it("a cota de uma organização não consome a de outra", async () => {

@@ -14,6 +14,7 @@ export interface Membership {
 export interface Me {
   user: { id: string; email: string | null; emailVerified: boolean; name: string | null };
   memberships: Membership[];
+  suspendedOrganizations?: { id: string; name: string; reason: "overdue" | "manual" | null; planName: string; priceCents: number; validUntil: string | null; billing: import("../components/PayBox").BillingInfo }[];
   customerLinks: number;
 }
 

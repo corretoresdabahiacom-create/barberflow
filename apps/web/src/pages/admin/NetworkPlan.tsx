@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { formatBRL } from "@naregua/shared";
 import { Button, Card, Field, Input, Notice, Spinner, useAsync } from "../../components/ui";
+import { PayBox, type BillingInfo } from "../../components/PayBox";
 import { api, errMsg } from "../../lib/api";
 import { orgPath, useAdmin } from "./ctx";
 
@@ -8,25 +9,50 @@ interface PlanInfo { id: string; name: string; priceCents: number | null; maxUni
 
 const lim = (n: number | null) => (n === null ? "ilimitado" : String(n));
 
+interface PublicPlan { id: string; name: string; price_cents: number | null; max_units: number | null; max_professionals: number | null; ai_daily_quota: number; allow_network: number }
+
 export function PlanTab() {
   const { orgId } = useAdmin();
-  const [d, setD] = useState<{ plan: PlanInfo; usage: { units: number; professionals: number }; subscription: { status: string; valid_until: string | null } | null } | null>(null);
+  const [d, setD] = useState<{ plan: PlanInfo; usage: { units: number; professionals: number }; subscription: { status: string; valid_until: string | null } | null; billing: BillingInfo } | null>(null);
+  const [plans, setPlans] = useState<PublicPlan[]>([]);
   const { error, setError } = useAsync();
-  useEffect(() => { api<NonNullable<typeof d>>(orgPath(orgId, "/plan"), { auth: true }).then(setD).catch((e) => setError(errMsg(e))); }, [orgId, setError]);
+  useEffect(() => {
+    api<NonNullable<typeof d>>(orgPath(orgId, "/plan"), { auth: true }).then(setD).catch((e) => setError(errMsg(e)));
+    api<{ plans: PublicPlan[] }>("/public/plans").then((r) => setPlans(r.plans)).catch(() => undefined);
+  }, [orgId, setError]);
   if (!d) return error ? <Notice kind="error">{error}</Notice> : <Spinner />;
+  const due = d.subscription?.valid_until ? new Date(d.subscription.valid_until) : null;
+  const late = due !== null && due.getTime() < Date.now();
   return (
-    <Card className="space-y-2">
-      <h2 className="text-lg font-semibold">Plano {d.plan.name}</h2>
-      <p className="text-sm text-mute">{d.plan.priceCents === null ? "Preço a definir" : d.plan.priceCents === 0 ? "Grátis" : `${formatBRL(d.plan.priceCents)}/mês`}</p>
-      <ul className="text-sm">
-        <li>Unidades: {d.usage.units} de {lim(d.plan.maxUnits)}</li>
-        <li>Profissionais ativos: {d.usage.professionals} de {lim(d.plan.maxProfessionals)}</li>
-        <li>IA: até {d.plan.aiDailyQuota} usos por dia</li>
-        <li>Rede/franquia: {d.plan.allowNetwork ? "incluída" : "não incluída"}</li>
-      </ul>
-      {d.subscription?.valid_until && <p className="text-sm text-mute">Vale até {new Date(d.subscription.valid_until).toLocaleDateString("pt-BR")}{d.subscription.status === "suspended" ? " (suspensa)" : ""}.</p>}
-      <p className="text-xs text-mute">A cobrança ainda é manual: para mudar de plano, fale com o suporte. Se o plano vencer, nada é apagado — só não dá para criar além do limite do plano gratuito.</p>
-    </Card>
+    <div className="space-y-4">
+      <Card className="space-y-2">
+        <h2 className="text-lg font-semibold">Plano {d.plan.name}</h2>
+        <p className="text-sm text-mute">{d.plan.priceCents === null ? "Preço a definir" : d.plan.priceCents === 0 ? "Grátis" : `${formatBRL(d.plan.priceCents)}/mês`}</p>
+        <ul className="text-sm">
+          <li>Unidades: {d.usage.units} de {lim(d.plan.maxUnits)}</li>
+          <li>Profissionais ativos: {d.usage.professionals} de {lim(d.plan.maxProfessionals)}</li>
+          <li>IA: até {d.plan.aiDailyQuota} usos por dia</li>
+          <li>Rede/franquia: {d.plan.allowNetwork ? "incluída" : "não incluída"}</li>
+        </ul>
+        {due && <Notice kind={late ? "warn" : "info"}>{late ? `Mensalidade vencida em ${due.toLocaleDateString("pt-BR")}. Após dois dias de atraso o aplicativo é suspenso — pague para evitar a suspensão.` : `Próximo vencimento: ${due.toLocaleDateString("pt-BR")}.`}</Notice>}
+      </Card>
+      <Card className="space-y-2">
+        <h2 className="text-lg font-semibold">Pagar ou mudar de plano</h2>
+        <PayBox b={d.billing} />
+      </Card>
+      {plans.length > 0 && (
+        <Card className="space-y-2">
+          <h2 className="text-lg font-semibold">Planos disponíveis</h2>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {plans.map((p) => (
+              <div key={p.id} className={`rounded-[12px] border p-3 text-sm ${p.id === d.plan.id ? "border-amber" : "border-line"}`}>
+                <p className="font-semibold">{p.name}{p.id === d.plan.id ? " (atual)" : ""}</p>
+                <p className="text-lg font-bold text-amber">{p.price_cents === null ? "A definir" : `${formatBRL(p.price_cents)}/mês`}</p>
+                <ul className="mt-1 space-y-0.5 text-mute"><li>{lim(p.max_units)} unidade(s)</li><li>Até {lim(p.max_professionals)} profissionais ativos</li><li>IA: até {p.ai_daily_quota} usos/dia</li><li>Rede/franquia: {p.allow_network ? "incluída" : "não incluída"}</li></ul>
+              </div>))}
+          </div>
+        </Card>)}
+    </div>
   );
 }
 

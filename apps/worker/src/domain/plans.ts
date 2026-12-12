@@ -28,19 +28,19 @@ const toInfo = (r: PlanRow): PlanInfo => ({
 const COLS = "p.id, p.name, p.price_cents, p.max_units, p.max_professionals, p.ai_daily_quota, p.allow_network";
 
 /**
- * Plano em vigor: assinatura ativa, não vencida e com plano ativo; caso contrário `free`.
- * Plano vencido/suspenso NÃO apaga nem bloqueia dados existentes: só impede criar mais unidades/profissionais além do limite do `free`.
+ * Plano em vigor: assinatura ativa com plano ativo; sem assinatura (ou plano desativado) vale o Básico.
+ * O vencimento NÃO rebaixa o plano: após 2 dias de atraso a conta inteira é suspensa (domain/billing.ts), e dados nunca são apagados.
  */
-export async function effectivePlan(db: D1Database, orgId: string, nowIso: string): Promise<PlanInfo> {
+export async function effectivePlan(db: D1Database, orgId: string, _nowIso: string): Promise<PlanInfo> {
   const sub = await db
     .prepare(
       `SELECT ${COLS} FROM org_subscriptions s JOIN plans p ON p.id = s.plan_id
-        WHERE s.organization_id = ? AND s.status = 'active' AND (s.valid_until IS NULL OR s.valid_until > ?) AND p.active = 1`,
+        WHERE s.organization_id = ? AND s.status = 'active' AND p.active = 1`,
     )
-    .bind(orgId, nowIso)
+    .bind(orgId)
     .first<PlanRow>();
   if (sub) return toInfo(sub);
-  const free = await db.prepare(`SELECT ${COLS} FROM plans p WHERE p.id = 'free'`).first<PlanRow>();
+  const free = await db.prepare(`SELECT ${COLS} FROM plans p WHERE p.id = 'basico'`).first<PlanRow>();
   if (!free) throw new HttpError(500, "plan_missing", "Plano base ausente");
   return toInfo(free);
 }

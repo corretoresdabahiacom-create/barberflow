@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { NavLink, Navigate, Route, Routes, Link, useLocation } from "react-router-dom";
 import { LogOut, Menu, User } from "lucide-react";
+import { formatBRL } from "@naregua/shared";
+import { PayBox } from "../../components/PayBox";
 import { Ico } from "../../components/Ico";
 import { Modal } from "../../components/Modal";
 import { Button, Card, Field, Input, Logo, Notice, Spinner, useAsync } from "../../components/ui";
@@ -43,8 +45,29 @@ export function AdminApp() {
   if (!auth.user) return <Navigate to="/entrar?next=/app" replace />;
   if (!auth.me) return <div className="p-6"><Spinner /></div>;
   const orgs = [...new Map(auth.me.memberships.map((m) => [m.organizationId, m.organizationName])).entries()];
+  if (orgs.length === 0 && (auth.me.suspendedOrganizations?.length ?? 0) > 0) return <SuspendedAccount />;
   if (orgs.length === 0) return <Onboarding />;
   return <Panel orgs={orgs} />;
+}
+
+/** Conta suspensa (atraso > 2 dias ou suspensão pelo suporte): mostra como regularizar. Nada foi apagado. */
+function SuspendedAccount() {
+  const auth = useAuth();
+  const list = auth.me?.suspendedOrganizations ?? [];
+  return (
+    <main className="mx-auto max-w-xl space-y-4 px-4 py-8">
+      <Link to="/"><Logo /></Link>
+      <h1 className="text-2xl font-bold">Aplicativo suspenso</h1>
+      {list.map((o) => (
+        <Card key={o.id} className="space-y-3">
+          <h2 className="font-semibold">{o.name}</h2>
+          <Notice kind="warn">{o.reason === "overdue" ? "A mensalidade está em atraso há mais de dois dias, por isso o aplicativo foi suspenso. Seus dados continuam guardados: assim que o pagamento for confirmado, tudo volta ao normal." : "Esta conta foi suspensa pelo suporte. Fale com o suporte para regularizar."}</Notice>
+          <p className="text-sm text-mute">Plano {o.planName} · {formatBRL(o.priceCents)}/mês{o.validUntil ? ` · venceu em ${new Date(o.validUntil).toLocaleDateString("pt-BR")}` : ""}</p>
+          <PayBox b={o.billing} />
+        </Card>))}
+      <div className="flex gap-3 text-sm"><button className="text-amber underline" onClick={() => void auth.refreshMe()}>Já paguei: atualizar</button><button className="text-mute underline" onClick={() => auth.signOut()}>Sair</button></div>
+    </main>
+  );
 }
 
 function Onboarding() {

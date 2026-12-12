@@ -24,6 +24,7 @@ import { brandingRoutes } from "./branding";
 import { indicatorRoutes } from "./indicators";
 import { clubRoutes } from "./club";
 import { siteRoutes } from "./site";
+import { loadSettings, paymentInfo } from "../domain/billing";
 import { assertWithinLimit, effectivePlan, planUsage } from "../domain/plans";
 
 export const orgRoutes = new Hono<AppEnv>();
@@ -345,7 +346,8 @@ scoped.get("/plan", async (c) => {
     planUsage(c.env.DB, org.id),
     c.env.DB.prepare("SELECT plan_id, status, valid_until FROM org_subscriptions WHERE organization_id = ?").bind(org.id).first(),
   ]);
-  return c.json({ plan, usage, subscription: sub ?? null });
+  const billing = paymentInfo(await loadSettings(c.env.DB), plan.priceCents, org.id);
+  return c.json({ plan, usage, subscription: sub ?? null, billing });
 });
 
 orgRoutes.route("/:orgId", scoped);

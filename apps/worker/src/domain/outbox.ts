@@ -1,3 +1,4 @@
+import { suspendOverdue } from "./billing";
 import type { AppDeps, Env } from "../env";
 import { isoNow, newId, toIso } from "../lib/util";
 
@@ -148,6 +149,7 @@ export async function dispatchOutbox(db: D1Database, env: Env, deps: AppDeps, no
 
 export async function runScheduled(env: Env, deps: AppDeps): Promise<{ enqueued: number } & DispatchResult> {
   const nowMs = deps.now().getTime();
+  await suspendOverdue(env.DB, deps.now()); // cobrança: suspende contas com mais de 2 dias de atraso (independe de e-mail)
   // Sem provedor de e-mail configurado: nada é enfileirado nem enviado (recurso desligado).
   if (!deps.email.enabled(env)) return { enqueued: 0, sent: 0, retried: 0, failed: 0, skipped: 0 };
   const enqueued = await enqueueReminders(env.DB, nowMs);

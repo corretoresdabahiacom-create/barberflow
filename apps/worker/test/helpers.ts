@@ -186,7 +186,7 @@ export interface Shop {
 }
 
 /** Cria dono + organização + unidade + serviço (R$ 50, 30 min) + profissional com agenda seg-sáb 09:00–18:00. */
-export async function createShop(label = "loja"): Promise<Shop> {
+export async function createShop(label = "loja", opts: { plan?: string | null } = {}): Promise<Shop> {
   const ownerUid = uniq(`own-${label}-`);
   const ownerToken = await signToken({ uid: ownerUid });
   const slug = uniq(`${label}-`).toLowerCase().replace(/[^a-z0-9-]/g, "");
@@ -194,6 +194,9 @@ export async function createShop(label = "loja"): Promise<Shop> {
   if (org.status !== 201) throw new Error(`createShop org: ${org.status} ${JSON.stringify(org.body)}`);
   const orgId: string = org.body.organizationId;
   const unitId: string = org.body.unitId;
+  // Por padrão a loja de teste usa o Premium (evita bloqueios de limite em testes que não tratam de plano); `plan: null` = sem assinatura (Básico).
+  const plan = opts.plan === undefined ? "premium" : opts.plan;
+  if (plan) await E.DB.prepare("INSERT INTO org_subscriptions (organization_id, plan_id, status, valid_until, note, updated_by_user_id, updated_at) VALUES (?, ?, 'active', NULL, NULL, NULL, '2026-11-06T15:00:00Z')").bind(orgId, plan).run();
   const svc = await api("POST", `/api/orgs/${orgId}/services`, { token: ownerToken, body: { name: "Corte", priceCents: 5000, durationMin: 30 } });
   const pro = await api("POST", `/api/orgs/${orgId}/professionals`, { token: ownerToken, body: { name: "João", unitIds: [unitId] } });
   const serviceId: string = svc.body.id;
@@ -265,8 +268,10 @@ export async function bookedCustomer(shop: Shop, opts: { hour?: number; phone?: 
 /** Administrador da plataforma: e-mail verificado listado em PLATFORM_ADMIN_EMAILS (wrangler.test.jsonc). */
 export const platformToken = () => signToken({ uid: "plat-admin", email: "dona@plataforma.test", verified: true });
 
-/** Põe a organização no plano `rede` (permite criar rede/franquia) pelo caminho real da plataforma. */
+/** Põe a organização num plano com rede/franquia (nenhum plano comercial inclui rede; o plano de teste é criado pela plataforma). */
 export async function giveNetworkPlan(orgId: string): Promise<void> {
-  const r = await api("PUT", `/api/platform/orgs/${orgId}/subscription`, { token: await platformToken(), body: { planId: "rede", status: "active", validUntil: null, note: null } });
+  const token = await platformToken();
+  await api("POST", "/api/platform/plans", { token, body: { id: "rede-teste", name: "Rede (teste)", priceCents: 0, maxUnits: null, maxProfessionals: null, aiDailyQuota: 200, allowNetwork: true, active: true, sort: 99 } }); // 409 se já existe: ok
+  const r = await api("PUT", `/api/platform/orgs/${orgId}/subscription`, { token, body: { planId: "rede-teste", status: "active", validUntil: null, note: null } });
   if (r.status !== 200) throw new Error(`giveNetworkPlan: ${r.status} ${JSON.stringify(r.body)}`);
 }

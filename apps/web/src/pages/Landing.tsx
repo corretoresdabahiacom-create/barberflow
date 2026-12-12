@@ -93,10 +93,11 @@ export function Landing() {
                 <ul className="mt-3 space-y-1.5 text-sm text-mute">{p.features.map((f) => <li key={f} className="flex gap-2"><Check size={14} className="mt-0.5 shrink-0 text-amber" />{f}</li>)}</ul></Card>
             ))}
           </div>
+          <p className="text-sm text-mute">A cobrança é manual: fale com o suporte pelo WhatsApp (75) 99966-0733, pague por PIX e envie o comprovante. Após dois dias de atraso o aplicativo é suspenso.</p>
         </section>
 
         <section className="hero flex flex-col items-start justify-between gap-4 p-6 sm:flex-row sm:items-center sm:p-8">
-          <div><h2 className="text-2xl font-bold tracking-tight">Pronto para organizar sua barbearia?</h2><p className="mt-1 text-mute">Crie sua conta em minutos. Você não precisa de cartão para começar.</p></div>
+          <div><h2 className="text-2xl font-bold tracking-tight">Pronto para organizar sua barbearia?</h2><p className="mt-1 text-mute">Crie sua conta em minutos. Pagamento por PIX, sem cartão.</p></div>
           <Link to={startHref}><Button className="!min-h-12 px-6 text-base">Criar minha barbearia</Button></Link>
         </section>
 

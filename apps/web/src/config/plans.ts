@@ -1,10 +1,10 @@
 /**
- * Planos comerciais — EDITÁVEL. Valores ainda não definidos (decisão do responsável):
- * enquanto priceCents for null o site exibe "Em breve" e nenhuma cobrança existe.
- * Cobrança real (gateway) não está implementada nesta fase.
+ * Planos comerciais — lista de RESERVA da página inicial (a vitrine real vem de /public/plans, editável no painel da plataforma).
+ * Cobrança manual (PIX + comprovante pelo WhatsApp); sem gateway de pagamento.
  */
 export interface PlanDef { id: string; name: string; priceCents: number | null; features: string[] }
 export const PLANS: PlanDef[] = [
-  { id: "inicial", name: "Inicial", priceCents: null, features: ["1 unidade", "Agenda e página de reservas", "QR Code"] },
-  { id: "profissional", name: "Profissional", priceCents: null, features: ["Várias unidades", "Equipe e permissões", "Relatórios"] },
+  { id: "basico", name: "Básico", priceCents: 25000, features: ["1 unidade", "Até 5 profissionais ativos", "IA: até 10 usos por dia"] },
+  { id: "profissional", name: "Profissional", priceCents: 35000, features: ["Até 2 unidades", "Até 10 profissionais ativos", "IA: até 20 usos por dia"] },
+  { id: "premium", name: "Premium", priceCents: 50000, features: ["Até 5 unidades", "Até 20 profissionais ativos", "IA: até 30 usos por dia"] },
 ];
