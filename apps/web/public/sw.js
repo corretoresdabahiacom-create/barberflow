@@ -1,7 +1,7 @@
 // Service worker NaRégua — mínimo e seguro.
 // Regras: (1) NUNCA intercepta /api (dados privados e de agenda são sempre da rede);
 // (2) guarda apenas o "casco" estático do app para abrir offline; (3) sem dados de usuário em cache.
-const VERSION = "v2";
+const VERSION = "v3";
 const SHELL = `naregua-shell-${VERSION}`;
 
 self.addEventListener("install", (e) => {

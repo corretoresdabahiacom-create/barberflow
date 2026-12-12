@@ -121,3 +121,6 @@ Escolhido o método **curinga**: um único registro DNS `*` (proxied) + uma rota
 
 ## ADR-036 — Responsividade em todas as telas
 Medição com Playwright em 7 tamanhos (celular pequeno 320×568, celular, celular deitado 844×390, tablet em pé e deitado, notebook, desktop) × 34 rotas (públicas e do painel): só `/app/relatorios` estourava a largura em 320 px (dois `<input type=date>` lado a lado com largura mínima intrínseca). Correção global em `styles.css`: campos com `min-width:0; max-width:100%`, mídia com `max-width:100%`, `overflow-wrap:anywhere` e barra inferior ajustada ao celular deitado (recortes laterais, altura menor). Resultado: 0 de 238 combinações com rolagem horizontal. Reexecutar a medição ao criar telas novas.
+
+## ADR-037 — App sempre na versão mais recente
+O PWA podia continuar mostrando versão antiga depois de um deploy. Agora: `sw.js` v3 (força troca do service worker), registro com `updateViaCache: "none"`, busca de versão nova ao voltar para o app e a cada 10 min, recarga única quando o novo service worker assume, e `Cache-Control: no-cache` para `/` e `/index.html`. Arquivos em `/assets/` seguem imutáveis (hash no nome).
