@@ -12,7 +12,7 @@ export interface Membership {
   unitSlug: string | null; role: "owner" | "unit_admin" | "manager" | "barber"; permissions: string[];
 }
 export interface Me {
-  user: { id: string; email: string | null; emailVerified: boolean; name: string | null };
+  user: { id: string; email: string | null; emailVerified: boolean; name: string | null; termsVersion?: string | null; termsAcceptedAt?: string | null };
   memberships: Membership[];
   suspendedOrganizations?: { id: string; name: string; reason: "overdue" | "manual" | null; planName: string; priceCents: number; validUntil: string | null; billing: import("../components/PayBox").BillingInfo }[];
   customerLinks: number;

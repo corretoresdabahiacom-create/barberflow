@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../lib/api";
-import { APP_NAME } from "../config/app";
+import { APP_NAME, BILLING, OPERATOR } from "../config/app";
+import { LegalFooter } from "../components/LegalFooter";
 import { PLANS, type PlanDef } from "../config/plans";
 import { LogoMark } from "../components/LogoMark";
 import { BarberPole, Ico, type Tone } from "../components/Ico";
@@ -89,11 +90,16 @@ export function Landing() {
           <div className="grid gap-3 sm:grid-cols-3">
             {plans.map((p) => (
               <Card key={p.id} className="!p-5"><h3 className="font-semibold">{p.name}</h3>
-                <p className="mt-1 text-3xl font-bold tracking-tight text-amber">{p.priceCents === null ? "Em breve" : p.priceCents === 0 ? "Grátis" : formatBRL(p.priceCents)}</p>
+                <p className="mt-1 text-3xl font-bold tracking-tight text-amber">{p.priceCents === null ? "Em breve" : p.priceCents === 0 ? "Grátis" : <>{formatBRL(p.priceCents)}<span className="text-base font-medium text-mute">/mês</span></>}</p>
+                {p.priceCents !== null && p.priceCents > 0 && <p className="text-xs text-mute">Renova a cada {BILLING.periodDays} dias por {formatBRL(p.priceCents)}, pago por PIX. Sem renovação automática.</p>}
                 <ul className="mt-3 space-y-1.5 text-sm text-mute">{p.features.map((f) => <li key={f} className="flex gap-2"><Check size={14} className="mt-0.5 shrink-0 text-amber" />{f}</li>)}</ul></Card>
             ))}
           </div>
-          <p className="text-sm text-mute">A cobrança é manual: fale com o suporte pelo WhatsApp (75) 99966-0733, pague por PIX e envie o comprovante. Após dois dias de atraso o aplicativo é suspenso.</p>
+          <ul className="space-y-1.5 text-sm text-mute">
+            <li><strong className="text-cream">Pagamento e renovação:</strong> cobrança manual por PIX a cada {BILLING.periodDays} dias, pelo mesmo valor do plano. Fale com o suporte pelo WhatsApp {OPERATOR.whatsapp}, pague e envie o comprovante. Após {BILLING.graceDays} dias de atraso o aplicativo é suspenso.</li>
+            <li><strong className="text-cream">Cancelamento:</strong> quando quiser, sem multa e sem fidelidade, pela aba Plano do painel ou pelo WhatsApp. O acesso segue até o fim do período pago.</li>
+            <li><strong className="text-cream">Reembolso:</strong> valor integral se pedir em até {BILLING.refundDays} dias do primeiro pagamento. <Link to="/termos#reembolso" className="underline">Ver regras</Link></li>
+          </ul>
         </section>
 
         <section className="hero flex flex-col items-start justify-between gap-4 p-6 sm:flex-row sm:items-center sm:p-8">
@@ -101,9 +107,7 @@ export function Landing() {
           <Link to={startHref}><Button className="!min-h-12 px-6 text-base">Criar minha barbearia</Button></Link>
         </section>
 
-        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6 text-sm text-mute">
-          <Logo /><span className="flex gap-4"><Link to="/termos" className="underline">Termos</Link><Link to="/privacidade" className="underline">Privacidade</Link></span>
-        </footer>
+        <div className="space-y-4"><Logo /><LegalFooter /></div>
       </main>
     </div>
   );

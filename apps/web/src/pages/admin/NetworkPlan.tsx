@@ -4,6 +4,8 @@ import { Button, Card, Field, Input, Notice, Spinner, useAsync } from "../../com
 import { PayBox, type BillingInfo } from "../../components/PayBox";
 import { api, errMsg } from "../../lib/api";
 import { orgPath, useAdmin } from "./ctx";
+import { Link } from "react-router-dom";
+import { BILLING, OPERATOR } from "../../config/app";
 
 interface PlanInfo { id: string; name: string; priceCents: number | null; maxUnits: number | null; maxProfessionals: number | null; aiDailyQuota: number; allowNetwork: boolean }
 
@@ -11,8 +13,15 @@ const lim = (n: number | null) => (n === null ? "ilimitado" : String(n));
 
 interface PublicPlan { id: string; name: string; price_cents: number | null; max_units: number | null; max_professionals: number | null; ai_daily_quota: number; allow_network: number }
 
+/** Link do WhatsApp do suporte com uma mensagem pronta (o número vem da configuração da plataforma). */
+function supportLink(whatsapp: string | null, text: string): string {
+  let digits = (whatsapp ?? "").replace(/\D/g, "") || OPERATOR.whatsapp.replace(/\D/g, "");
+  if (digits.length <= 11) digits = `55${digits}`; // número nacional (DDD + telefone) ganha o código do Brasil
+  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
+}
+
 export function PlanTab() {
-  const { orgId } = useAdmin();
+  const { orgId, orgName } = useAdmin();
   const [d, setD] = useState<{ plan: PlanInfo; usage: { units: number; professionals: number }; subscription: { status: string; valid_until: string | null } | null; billing: BillingInfo } | null>(null);
   const [plans, setPlans] = useState<PublicPlan[]>([]);
   const { error, setError } = useAsync();
@@ -28,6 +37,7 @@ export function PlanTab() {
       <Card className="space-y-2">
         <h2 className="text-lg font-semibold">Plano {d.plan.name}</h2>
         <p className="text-sm text-mute">{d.plan.priceCents === null ? "Preço a definir" : d.plan.priceCents === 0 ? "Grátis" : `${formatBRL(d.plan.priceCents)}/mês`}</p>
+        {d.plan.priceCents !== null && d.plan.priceCents > 0 && <p className="text-sm text-mute">Renovação: a cada {BILLING.periodDays} dias, pelo mesmo valor ({formatBRL(d.plan.priceCents)}), paga por PIX. Não há renovação automática nem cartão salvo.</p>}
         <ul className="text-sm">
           <li>Unidades: {d.usage.units} de {lim(d.plan.maxUnits)}</li>
           <li>Profissionais ativos: {d.usage.professionals} de {lim(d.plan.maxProfessionals)}</li>
@@ -39,6 +49,15 @@ export function PlanTab() {
       <Card className="space-y-2">
         <h2 className="text-lg font-semibold">Pagar ou mudar de plano</h2>
         <PayBox b={d.billing} />
+      </Card>
+      <Card className="space-y-2">
+        <h2 className="text-lg font-semibold">Cancelar assinatura</h2>
+        <p className="text-sm text-mute">Você pode cancelar quando quiser, sem multa e sem fidelidade. Basta não renovar ou pedir ao suporte. O acesso continua até o fim do período já pago{due ? ` (${due.toLocaleDateString("pt-BR")})` : ""}. Antes, exporte os dados dos clientes se precisar.</p>
+        <p className="text-sm text-mute">Reembolso: se pedir em até {BILLING.refundDays} dias do primeiro pagamento, devolvemos o valor integral por PIX. <Link to="/termos#reembolso" className="underline">Ver regras de cancelamento e reembolso</Link></p>
+        <div className="flex flex-wrap gap-2">
+          <a href={supportLink(d.billing.whatsapp, `Olá! Quero cancelar a assinatura do NaRégua da barbearia "${orgName}".`)} target="_blank" rel="noopener noreferrer" className="btn inline-flex min-h-11 items-center rounded-[var(--r-btn)] border border-line bg-[var(--color-elev)] px-4 text-sm font-semibold text-cream">Cancelar assinatura</a>
+          <a href={supportLink(d.billing.whatsapp, `Olá! Quero pedir reembolso da assinatura do NaRégua da barbearia "${orgName}".`)} target="_blank" rel="noopener noreferrer" className="btn inline-flex min-h-11 items-center rounded-[var(--r-btn)] border border-line px-4 text-sm font-semibold text-mute">Pedir reembolso</a>
+        </div>
       </Card>
       {plans.length > 0 && (
         <Card className="space-y-2">
