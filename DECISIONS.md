@@ -132,3 +132,12 @@ O PWA podia continuar mostrando versão antiga depois de um deploy. Agora: `sw.j
 - **PIX**: "copia e cola" estático gerado no servidor (BR Code com CRC16, `domain/pix.ts`) com o valor do plano da barbearia, mais link de pagamento opcional (https) e botão do WhatsApp. Chave, nome, cidade, link e WhatsApp ficam em `platform_settings`, editáveis no painel.
 - **Painel do desenvolvedor** (`/plataforma`, só e-mails em `PLATFORM_ADMIN_EMAILS`; os demais recebem 404): financeiro (MRR, recebido no mês/mês anterior, série de 12 meses, por plano e por forma, em atraso/a vencer/suspensas), assinaturas (registrar pagamento, suspender, ativar, estornar, excluir conta), acessos (suspender, ativar, excluir login), planos e PIX/suporte.
 - **Excluir conta**: exige digitar o nome exato; apaga todas as tabelas com `organization_id` (lista lida do próprio banco, com `defer_foreign_keys`), mantém `platform_payments` (sem chave estrangeira; guarda o nome) e a trilha de auditoria (append-only). **Excluir acesso**: anonimiza o login (e-mail/nome), remove vínculos e bloqueia; a linha fica para não quebrar referências históricas.
+
+## ADR-039 — Temas por paleta 60/30/10 (registro de dados + gerador)
+- **Decisão:** modelos de aparência novos são UMA linha em `packages/shared/src/palettes.ts` (`id`, nome, principal/secundária/destaque). `paletteToTheme` (themes.ts) deriva fundo, superfície, cartão, bordas, textos e botões, empurrando as cores até cumprir WCAG AA (texto ≥7:1 nos fundos, destaque-texto ≥4,5:1, texto do botão ≥4,5:1). Escuro ou claro é decidido pela luminância da cor principal.
+- **Aplicação:** `themeProps` emite as variáveis CSS inline quando o tema tem `x` (gerado), então não há bloco CSS por tema; a personalização avançada continua sobrepondo. Vale para painel, `/b`, `/s`, `/k`, portal do cliente e plataforma (todos usam as mesmas variáveis).
+- **Servidor:** `THEME_IDS` = clássicos + ids das paletas; `org_branding.theme` aceita qualquer id ≤40 caracteres, sem migração. `neon` segue inválido (teste).
+- **Teste:** `themes.test.ts` roda o contraste de todos os temas; `appearance-site.test.ts` grava/lê todos.
+- **Aviso:** cores principal/secundária marcadas `est: true` foram estimadas das imagens (o destaque costuma ser o HEX legível).
+- Sobreposições neutras (`bg-white/10`, `border-white/10`, `divide-white/10`) agora seguem `--w`, para aparecerem nos temas claros; o herói do site (`.on-dark`) fica como estava.
+

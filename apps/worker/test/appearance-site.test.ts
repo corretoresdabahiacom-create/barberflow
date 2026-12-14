@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { THEME_IDS } from "@naregua/shared";
 import { E, addStaff, api, app, createShop, reset, type Shop } from "./helpers";
 
 beforeEach(reset);
@@ -10,7 +11,7 @@ describe("aparência (6 layouts) por barbearia", () => {
     const S = await createShop("tema");
     const o = `/api/orgs/${S.orgId}`;
     expect((await api("GET", `${o}/branding`, { token: S.ownerToken })).body.theme).toBe("premium-dark");
-    for (const t of ["modern-white", "modern-light", "black-red", "elegant-wood", "modern-blue", "premium-dark"]) {
+    for (const t of [...THEME_IDS].reverse()) {
       expect((await api("PUT", `${o}/branding`, { token: S.ownerToken, body: { theme: t } })).status).toBe(200);
       expect((await api("GET", `/api/public/units/${S.slug}`)).body.branding.theme).toBe(t);
     }

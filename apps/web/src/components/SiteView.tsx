@@ -47,7 +47,7 @@ export function SiteView({ content: c, data, bannerSrc, gallery, bookingHref, pr
       <div className="relative isolate overflow-hidden">
         {bannerSrc ? <img src={bannerSrc} alt="" className="absolute inset-0 -z-10 size-full object-cover" /> : <div className="hero absolute inset-0 -z-10 !rounded-none" />}
         <div className="absolute inset-0 -z-10 bg-black/45" />
-        <div className="mx-auto max-w-5xl px-4 py-16 text-center text-white sm:py-24">
+        <div className="mx-auto max-w-5xl px-4 py-16 text-center text-white on-dark sm:py-24">
           <h1 className="mx-auto max-w-3xl text-4xl font-bold leading-tight sm:text-5xl">{c.headline}</h1>
           {c.subheadline && <p className="mx-auto mt-3 max-w-2xl text-lg text-white/90">{c.subheadline}</p>}
           <div className="mt-6 flex flex-wrap justify-center gap-3">{book}{wa && <a href={wa} target="_blank" rel="noreferrer" className="btn inline-flex min-h-12 items-center gap-2 rounded-2xl border border-white/40 bg-white/10 px-5 font-semibold backdrop-blur"><MessageCircle size={18} />WhatsApp</a>}</div>

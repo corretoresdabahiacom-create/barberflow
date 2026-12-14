@@ -31,6 +31,22 @@ export function themeProps(a: Appearance | null | undefined): { attrs: Record<st
   set("data-tw", c.titleWeight, "semibold"); set("data-xw", c.textWeight, "normal");
 
   const s: Record<string, string> = {};
+  // Temas gerados por paleta: todas as variáveis vêm do próprio tema (sem bloco no CSS); a personalização abaixo ainda sobrepõe.
+  if (t.x) {
+    const x = t.x, rgbTxt = rgb(t.text).join(" ");
+    Object.assign(s, {
+      colorScheme: t.dark ? "dark" : "light", "--w": rgbTxt, "--hi": "255 255 255",
+      "--color-ink": x.ink, "--color-coal": t.surface, "--color-panel": t.card, "--color-elev": x.elev, "--color-line": t.border,
+      "--color-cream": t.text, "--color-mute": t.text2, "--color-faint": x.faint,
+      "--color-amber": x.a1, "--color-amber-dark": x.a3, "--a1": x.a1, "--a2": t.accent2, "--a3": x.a3, "--sec": x.sec,
+      "--color-white": t.dark ? "#fff" : t.text, "--color-black": t.dark ? "#000" : t.card, "--shadow": x.shadow,
+      "--bar-bg": `color-mix(in srgb, ${t.surface} 90%, transparent)`, "--field-bg": t.dark ? t.surface : t.card,
+      "--glass-1": t.card, "--glass-2": t.card,
+      "--page-bg": t.dark ? `radial-gradient(44rem 26rem at 92% -10%, color-mix(in srgb, ${t.accent2} 11%, transparent), transparent 62%), ${t.bg}` : t.bg,
+      "--hero-bg": `radial-gradient(26rem 14rem at 92% -20%, color-mix(in srgb, ${t.accent2} 16%, transparent), transparent 64%), linear-gradient(160deg, ${t.dark ? x.elev : t.card}, ${t.dark ? t.card : t.surface} 75%)`,
+    });
+    if (!t.dark) Object.assign(s, { "--color-ok": "#0f7a50", "--color-bad": "#b83232", "--color-warn": "#8a5a00", "--color-info": "#1d5fd6" });
+  }
   if (c.primary) { s["--color-amber"] = c.primary; s["--color-amber-dark"] = shade(c.primary, -0.2); s["--a1"] = shade(c.primary, 0.25); s["--a2"] = c.primary; s["--a3"] = shade(c.primary, -0.15); }
   if (c.accent) s["--a1"] = c.accent;
   if (c.secondary) s["--sec"] = c.secondary;
@@ -52,7 +68,7 @@ export function themeProps(a: Appearance | null | undefined): { attrs: Record<st
 
 const MANAGED = ["data-theme", "data-cards", "data-menu", "data-btn", "data-shadow", "data-radius", "data-spacing", "data-glass", "data-font", "data-fs", "data-tw", "data-xw"];
 /** Toda variável que themeProps pode definir: limpas antes de cada aplicação, para nunca sobrar cor do tema anterior. */
-const VARS = ["--color-amber", "--color-amber-dark", "--a1", "--a2", "--a3", "--sec", "--page-bg", "--color-coal", "--bar-bg", "--field-bg", "--color-panel", "--glass-1", "--glass-2", "--color-elev", "--color-cream", "--color-mute", "--color-faint", "--w", "--color-line", "--color-info", "--btn-a", "--btn-b", "--color-ink"];
+const VARS = ["color-scheme", "--hi", "--shadow", "--color-ok", "--color-bad", "--color-warn", "--color-white", "--color-black", "--hero-bg", "--color-amber", "--color-amber-dark", "--a1", "--a2", "--a3", "--sec", "--page-bg", "--color-coal", "--bar-bg", "--field-bg", "--color-panel", "--glass-1", "--glass-2", "--color-elev", "--color-cream", "--color-mute", "--color-faint", "--w", "--color-line", "--color-info", "--btn-a", "--btn-b", "--color-ink"];
 
 /** Aplica um tema ao app inteiro (<html>), na hora e sem recarregar. `null` volta ao tema pessoal salvo neste aparelho. */
 export function applyAppearance(a: Appearance | null | undefined): void {
@@ -62,7 +78,7 @@ export function applyAppearance(a: Appearance | null | undefined): void {
   for (const v of VARS) r.style.removeProperty(v);
   const { attrs, style } = themeProps(next);
   for (const [k, v] of Object.entries(attrs)) r.setAttribute(k, v);
-  for (const [k, v] of Object.entries(style as Record<string, string>)) r.style.setProperty(k, v);
+  for (const [k, v] of Object.entries(style as Record<string, string>)) r.style.setProperty(k.startsWith("--") ? k : k.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase()), v);
   const bg = next?.custom?.background ?? themeInfo(attrs["data-theme"]).bg;
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bg);
 }

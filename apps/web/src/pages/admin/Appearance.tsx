@@ -77,6 +77,7 @@ function Editor({ scope }: { scope: Scope }) {
   const [draft, setDraft] = useState<Appearance>({ theme: "premium-dark", custom: null });
   const [brand, setBrand] = useState<{ tagline: string | null; logo: string | null }>({ tagline: null, logo: null });
   const [compare, setCompare] = useState(false);
+  const [tone, setTone] = useState<"all" | "dark" | "light">("all");
   const [ok, setOk] = useState<string | null>(null);
   const { busy, error, setError, run } = useAsync();
   const savedRef = useRef<Appearance | null>(null);
@@ -131,9 +132,18 @@ function Editor({ scope }: { scope: Scope }) {
       )}
 
       <section aria-labelledby="gal" className="space-y-2">
-        <h2 id="gal" className="text-lg font-semibold">Temas</h2>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {THEMES.map((t) => {
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 id="gal" className="mr-auto text-lg font-semibold">Temas <span className="text-sm font-normal text-mute">({THEMES.length})</span></h2>
+          {(["all", "dark", "light"] as const).map((k) => <button key={k} type="button" className={`chip !min-h-9 ${tone === k ? "pill-on" : ""}`} aria-pressed={tone === k} onClick={() => setTone(k)}>{k === "all" ? "Todos" : k === "dark" ? "Escuros" : "Claros"}</button>)}
+        </div>
+        {([["classico", "Clássicos"], ["paleta", "Paletas 60/30/10"]] as const).map(([g, title]) => {
+          const list = THEMES.filter((t) => t.group === g && (tone === "all" || (tone === "dark") === t.dark));
+          if (!list.length) return null;
+          return (
+            <div key={g} className="space-y-2">
+              <h3 className="text-sm font-semibold text-mute">{title}</h3>
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {list.map((t) => {
             const on = draft.theme === t.id, current = saved.theme === t.id;
             return (
               <Card key={t.id} className={`space-y-2 !p-3 ${on ? "!border-amber" : ""}`}>
@@ -150,7 +160,10 @@ function Editor({ scope }: { scope: Scope }) {
               </Card>
             );
           })}
-        </div>
+              </div>
+            </div>
+          );
+        })}
       </section>
 
       <Card className="space-y-5">
