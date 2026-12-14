@@ -14,6 +14,9 @@ export interface UserRow {
   display_name: string | null;
   status: "active" | "suspended";
   sessions_valid_after: number;
+  /** Versão dos Termos/Privacidade aceita no cadastro (migração 0012). */
+  terms_version?: string | null;
+  terms_accepted_at?: string | null;
 }
 
 export type AppEnv = {

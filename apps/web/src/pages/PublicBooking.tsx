@@ -1,4 +1,5 @@
 import { applyAppearance, type Appearance } from "../lib/theme";
+import { LegalFooter } from "../components/LegalFooter";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { CalendarCheck, CalendarPlus, Check, Clock, MapPin, MessageCircle, Navigation, Phone, Sparkles } from "lucide-react";
@@ -213,6 +214,7 @@ export function Shell({ children, title, subtitle }: { children: React.ReactNode
         {subtitle && <p className="text-sm text-mute">{subtitle}</p>}
       </header>
       {children}
+      <LegalFooter className="!mt-10" />
     </main>
   );
 }

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { normalizeEmail, normalizePhone, ROLE_PERMISSIONS, type Role } from "@naregua/shared";
 import { requireAuth, type AppEnv } from "../auth/middleware";
 import { cancelAppointment, createAppointment, getAppointment, rescheduleAppointment, type UnitRow } from "../domain/booking";
-import { audit } from "../lib/audit";
+import { audit, auditStmt } from "../lib/audit";
 import { HttpError, notFound, parseBody } from "../lib/http";
 import { appearanceOf, assertLegible, customSchema, themeSchema } from "../lib/appearance";
 import { isoNow, newId } from "../lib/util";
@@ -90,7 +90,7 @@ meRoutes.get("/", async (c) => {
 
   c.header("Cache-Control", "no-store");
   return c.json({
-    user: { id: user.id, email: user.email, emailVerified: user.email_verified === 1, name: user.display_name },
+    user: { id: user.id, email: user.email, emailVerified: user.email_verified === 1, name: user.display_name, termsVersion: user.terms_version ?? null, termsAcceptedAt: user.terms_accepted_at ?? null },
     memberships: ms.map((m) => ({
       id: m.id, organizationId: m.organization_id, organizationName: m.organization_name, unitId: m.unit_id,
       unitName: m.unit_name, unitSlug: m.unit_slug, role: m.role,
@@ -99,6 +99,21 @@ meRoutes.get("/", async (c) => {
     suspendedOrganizations: sus.map((o) => ({ id: o.id, name: o.name, reason: o.reason, planName: o.plan_name, priceCents: o.price_cents, validUntil: o.valid_until, billing: paymentInfo(settings, o.price_cents, o.id) })),
     customerLinks: links?.n ?? 0,
   });
+});
+
+/**
+ * Registra o aceite dos Termos de Uso e da Política de Privacidade (checkbox no cadastro/login).
+ * A versão é a do texto exibido no app (LEGAL_VERSION); cada aceite também fica na auditoria, que é append-only.
+ */
+meRoutes.post("/terms", async (c) => {
+  const user = c.get("user");
+  const b = await parseBody(c, z.object({ version: z.string().trim().min(1).max(40).regex(/^[\w.-]+$/) }).strict());
+  const now = isoNow(c.get("deps").now());
+  await c.env.DB.batch([
+    c.env.DB.prepare("UPDATE users SET terms_version = ?, terms_accepted_at = ?, updated_at = ? WHERE id = ?").bind(b.version, now, now, user.id),
+    auditStmt(c.env.DB, { orgId: null, actorUserId: user.id, action: "user.terms_accepted", entity: "user", entityId: user.id, details: { version: b.version }, ip: c.req.header("cf-connecting-ip") ?? null, now }),
+  ]);
+  return c.json({ ok: true, version: b.version, acceptedAt: now });
 });
 
 meRoutes.post("/sessions/revoke", async (c) => {

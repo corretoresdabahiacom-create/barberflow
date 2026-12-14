@@ -1,4 +1,5 @@
 import { formatBRL } from "@naregua/shared";
+import { APP_NAME, OPERATOR } from "../config/app";
 import { Clock, Flame, MapPin, MessageCircle, Phone, Scissors } from "lucide-react";
 import { mapsLink, waLink } from "../lib/share";
 import { themeProps, type Appearance } from "../lib/theme";
@@ -87,7 +88,7 @@ export function SiteView({ content: c, data, bannerSrc, gallery, bookingHref, pr
             {c.facebook && <a className="underline" href={`https://facebook.com/${c.facebook}`} target="_blank" rel="noreferrer">Facebook</a>}
             <a className="underline" href="/privacidade">Privacidade</a><a className="underline" href="/termos">Termos</a>
           </div>
-          <div className="text-xs">Agendamento por NaRégua</div>
+          <div className="text-xs">Agendamento por {APP_NAME} · {OPERATOR.name} · CNPJ {OPERATOR.document} · {OPERATOR.contactEmail}</div>
         </div>
       </footer>
       {wa && <a href={wa} target="_blank" rel="noreferrer" aria-label="Falar no WhatsApp" className={`${preview ? "absolute" : "fixed"} bottom-5 right-5 z-30 grid size-14 place-items-center rounded-full bg-[#25d366] text-white shadow-xl`}><MessageCircle size={26} /></a>}
