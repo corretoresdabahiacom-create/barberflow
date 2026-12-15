@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { NavLink, Navigate, Route, Routes, Link, useLocation } from "react-router-dom";
-import { LogOut, Menu, User } from "lucide-react";
+import { LogOut, Menu, User, ShieldCheck } from "lucide-react";
 import { formatBRL } from "@naregua/shared";
 import { PayBox } from "../../components/PayBox";
 import { Ico } from "../../components/Ico";
@@ -156,7 +156,7 @@ function Panel({ orgs }: { orgs: [string, string][] }) {
             </div>
           ))}
         </nav>
-        <div className="side space-y-0.5 border-t border-white/10 pt-2"><Link to="/c"><User size={19} />Visão de cliente</Link><button className="flex min-h-11 w-full items-center gap-3 rounded-2xl px-3 text-left text-sm text-mute hover:bg-white/10" onClick={() => auth.signOut()}><LogOut size={19} />Sair</button></div>
+        <div className="side space-y-0.5 border-t border-white/10 pt-2"><Link to="/conta"><ShieldCheck size={19} />Privacidade e segurança</Link><Link to="/c"><User size={19} />Visão de cliente</Link><button className="flex min-h-11 w-full items-center gap-3 rounded-2xl px-3 text-left text-sm text-mute hover:bg-white/10" onClick={() => auth.signOut()}><LogOut size={19} />Sair</button></div>
       </aside>
 
       <div className="mx-auto max-w-5xl px-4 pb-28 pt-[max(1rem,env(safe-area-inset-top))] lg:pb-10">
@@ -210,6 +210,7 @@ function Panel({ orgs }: { orgs: [string, string][] }) {
         <Modal title="Menu" onClose={() => setMoreOpen(false)}>
           <div className="grid grid-cols-3 gap-2">
             {more.map((i) => <Link key={i.to} to={`/app/${i.to}`} onClick={() => setMoreOpen(false)} className="glass flex flex-col items-center gap-1.5 !rounded-2xl p-3 text-center text-xs"><Ico icon={i.icon} tone={i.tone} size={40} />{i.label}</Link>)}
+            <Link to="/conta" className="glass flex flex-col items-center gap-1.5 !rounded-2xl p-3 text-center text-xs"><Ico icon={ShieldCheck} tone="green" size={40} />Privacidade e segurança</Link>
             <Link to="/c" className="glass flex flex-col items-center gap-1.5 !rounded-2xl p-3 text-center text-xs"><Ico icon={User} tone="slate" size={40} />Visão de cliente</Link>
             <button onClick={() => auth.signOut()} className="glass flex flex-col items-center gap-1.5 !rounded-2xl p-3 text-center text-xs"><Ico icon={LogOut} tone="red" size={40} />Sair</button>
           </div>

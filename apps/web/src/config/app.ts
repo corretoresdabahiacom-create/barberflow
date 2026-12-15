@@ -38,4 +38,6 @@ export const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID as string | undefined,
 };
 export const firebaseConfigured = Boolean(firebaseConfig.apiKey && firebaseConfig.authDomain && firebaseConfig.projectId && firebaseConfig.appId);
+/** Cloudflare Web Analytics (gratuito, sem cookies). Só carrega depois do consentimento "Estatística". Vazio = desligado. */
+export const CF_BEACON_TOKEN = (import.meta.env.VITE_CF_BEACON_TOKEN as string | undefined) || "";
 export const TURNSTILE_SITE_KEY = (import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined) || "";

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
-import { CalendarClock, CalendarDays, CalendarPlus, History, Home, LogOut, MapPin, MessageCircle, MessagesSquare, Navigation, RefreshCw, Scissors, Sparkles, Store, User, XCircle } from "lucide-react";
+import { CalendarClock, CalendarDays, CalendarPlus, History, Home, LogOut, MapPin, MessageCircle, MessagesSquare, Navigation, RefreshCw, Scissors, Sparkles, Store, User, XCircle, ShieldCheck } from "lucide-react";
 import { formatBRL } from "@naregua/shared";
 import { Avatar, BarberPole, Ico } from "../components/Ico";
 import { Modal } from "../components/Modal";
@@ -88,6 +88,7 @@ export function CustomerPortal() {
           <h1 className="text-2xl font-bold">Perfil</h1>
           <Card className="flex items-center gap-3"><Avatar name={first} size={52} /><div className="min-w-0"><div className="truncate font-semibold">{auth.me?.user.name ?? first}</div><div className="truncate text-sm text-mute">{auth.user.email}</div></div></Card>
           <PushToggle />
+          <Link to="/conta" className="block"><Card className="flex items-center gap-3"><Ico icon={ShieldCheck} tone="green" size={40} /><div className="flex-1"><div className="font-semibold">Privacidade e segurança</div><div className="text-xs text-mute">Aparelhos, verificação em duas etapas, baixar ou excluir seus dados</div></div></Card></Link>
           <Link to="/app" className="block"><Card className="flex items-center gap-3"><Ico icon={Store} tone="amber" size={40} /><div className="flex-1"><div className="font-semibold">{auth.me && auth.me.memberships.length > 0 ? "Painel da barbearia" : "Sou dono: criar minha barbearia"}</div><div className="text-xs text-mute">Agenda, equipe, financeiro e mais</div></div></Card></Link>
           <Button variant="ghost" onClick={() => auth.signOut()}><LogOut size={15} className="mr-1 inline" />Sair</Button>
         </div>

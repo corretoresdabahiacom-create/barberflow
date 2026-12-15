@@ -197,7 +197,7 @@ describe("acessos (logins)", () => {
     const self = await api("GET", "/api/platform/users?q=plataforma", { token: t });
     const adminId = self.body.users.find((u: any) => u.email === "dona@plataforma.test").id;
     expect((await api("POST", `/api/platform/users/${adminId}/suspend`, { token: t })).status).toBe(409);
-    const other = await signToken({ uid: "plat-2", email: "dona@plataforma.test", verified: true });
+    const other = await platformToken({ uid: "plat-2", email: "dona@plataforma.test" });
     expect((await api("DELETE", `/api/platform/users/${adminId}`, { token: other })).status).toBe(409);
   });
 });
@@ -222,7 +222,10 @@ describe("configurações de pagamento", () => {
 
 describe("administrador da plataforma", () => {
   it("o e-mail do desenvolvedor tem acesso total ao painel; mesmo e-mail sem verificação não", async () => {
-    const dev = await signToken({ uid: "dev-owner", email: "NalmdPro@Gmail.com", verified: true });
+    // o painel exige 2FA: o desenvolvedor entra pelo app (sessão em cookie) e ativa/prova o código
+    const devId = await signToken({ uid: "dev-owner", email: "NalmdPro@Gmail.com", verified: true });
+    expect((await api("GET", "/api/platform/dashboard", { token: devId })).status).toBe(403); // sem 2FA: bloqueado
+    const dev = await platformToken({ uid: "dev-owner", email: "NalmdPro@Gmail.com" });
     expect((await api("GET", "/api/platform/dashboard", { token: dev })).status).toBe(200);
     expect((await api("GET", "/api/platform/subscriptions", { token: dev })).status).toBe(200);
     expect((await api("GET", "/api/platform/users", { token: dev })).status).toBe(200);

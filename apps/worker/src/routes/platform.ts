@@ -8,18 +8,20 @@ import { HttpError, notFound, parseBody, parseQuery } from "../lib/http";
 import { isoNow } from "../lib/util";
 import { loadSettings, paymentInfo, registerPayment, suspendOverdue, GRACE_DAYS } from "../domain/billing";
 import { pixPayload } from "../domain/pix";
+import { OWNER_ADMIN_EMAILS, adminEmails, anonymizeUserStmts, mfaSecret, purgeOrganizationStmts } from "../domain/privacy";
+import { notifyStmt } from "../lib/audit";
+import { newId } from "../lib/util";
 
 /** Administração da plataforma (você, operador do SaaS): planos e assinaturas. Lista de e-mails por variável de ambiente. */
 export const platformRoutes = new Hono<AppEnv>();
 platformRoutes.use("*", requireAuth);
 
-/** Desenvolvedor/proprietário da plataforma: sempre administrador (acesso total), além dos e-mails em PLATFORM_ADMIN_EMAILS. Exige e-mail verificado. */
-export const OWNER_ADMIN_EMAILS = ["nalmdpro@gmail.com"];
+export { OWNER_ADMIN_EMAILS };
 
+/** Desenvolvedor/proprietário da plataforma: sempre administrador (acesso total), além dos e-mails em PLATFORM_ADMIN_EMAILS. Exige e-mail verificado. */
 export function isPlatformAdmin(env: { PLATFORM_ADMIN_EMAILS?: string }, user: { email_norm: string | null; email_verified: number }): boolean {
   if (user.email_verified !== 1 || !user.email_norm) return false;
-  const list = [...OWNER_ADMIN_EMAILS, ...String(env.PLATFORM_ADMIN_EMAILS ?? "").split(",")].map((s) => normalizeEmail(s.trim())).filter(Boolean);
-  return list.includes(user.email_norm);
+  return adminEmails(env).includes(normalizeEmail(user.email_norm) ?? "");
 }
 
 // Quem não é administrador recebe 404 (não revela que a área existe).
@@ -27,6 +29,22 @@ platformRoutes.use("*", createMiddleware<AppEnv>(async (c, next) => {
   if (!isPlatformAdmin(c.env, c.get("user"))) throw notFound();
   await next();
 }));
+
+/**
+ * O painel da plataforma vê dados de TODAS as barbearias: exige verificação em duas etapas (2FA) ativa e provada nesta sessão.
+ * Só deixa de exigir se o servidor ainda não tiver o segredo da 2FA (MFA_SECRET), para não trancar o administrador fora;
+ * nesse caso a tela mostra o aviso para configurar.
+ */
+platformRoutes.use("*", createMiddleware<AppEnv>(async (c, next) => {
+  if (mfaSecret(c.env)) {
+    const enabled = await c.env.DB.prepare("SELECT 1 AS x FROM user_mfa WHERE user_id = ? AND enabled_at IS NOT NULL").bind(c.get("user").id).first();
+    if (!enabled) throw new HttpError(403, "mfa_enrollment_required", "Ative a verificação em duas etapas (Privacidade e segurança) para usar o painel da plataforma");
+    if (!c.get("session")?.mfa_verified_at) throw new HttpError(403, "mfa_required", "Entre de novo pelo app com o código do autenticador");
+  }
+  await next();
+}));
+
+platformRoutes.get("/security-status", (c) => c.json({ mfaConfigured: !!mfaSecret(c.env), dedicatedMfaSecret: !!c.env.MFA_SECRET }));
 
 const planBody = z
   .object({
@@ -267,18 +285,9 @@ platformRoutes.delete("/orgs/:orgId", async (c) => {
   const user = c.get("user"); const org = await loadOrg(c); const now = isoNow(c.get("deps").now());
   const b = await parseBody(c, z.object({ confirmName: z.string().max(200) }).strict());
   if (b.confirmName.trim() !== org.name) throw new HttpError(400, "confirm_mismatch", "Digite o nome exato da barbearia para confirmar a exclusão");
-  const { results } = await c.env.DB.prepare(
-    "SELECT DISTINCT m.name AS name FROM sqlite_master m JOIN pragma_table_info(m.name) p WHERE m.type = 'table' AND p.name = 'organization_id' AND m.name NOT IN ('audit_logs', 'platform_payments', 'organizations')",
-  ).all<{ name: string }>(); // tenant-ok: lista as tabelas que têm organization_id para apagar os dados da conta excluída
-  const tables = results.map((r) => r.name).filter((n) => /^[a-z_]+$/.test(n));
-  const del = (t: string) => c.env.DB.prepare("DELETE FROM " + t + " WHERE organization_id = ?").bind(org.id); // tenant-ok: tabela vem de sqlite_master (validada) e o filtro é organization_id
   await c.env.DB.batch([
-    c.env.DB.prepare("PRAGMA defer_foreign_keys = ON"),
-    c.env.DB.prepare("DELETE FROM network_members WHERE network_id IN (SELECT id FROM networks WHERE admin_organization_id = ?)").bind(org.id), // tenant-ok: redes administradas pela conta excluída (organization_id da rede = admin_organization_id)
-    c.env.DB.prepare("DELETE FROM networks WHERE admin_organization_id = ?").bind(org.id), // tenant-ok: redes administradas pela conta excluída
-    ...tables.map(del),
-    c.env.DB.prepare("DELETE FROM organizations WHERE id = ?").bind(org.id), // tenant-ok: linha-alvo da exclusão
-    auditStmt(c.env.DB, { orgId: org.id, actorUserId: user.id, action: "org.deleted", entity: "organization", entityId: org.id, details: { name: org.name, tables: tables.length }, now }),
+    ...(await purgeOrganizationStmts(c.env.DB, org.id, now)),
+    auditStmt(c.env.DB, { orgId: org.id, actorUserId: user.id, action: "org.deleted", entity: "organization", entityId: org.id, details: { name: org.name }, now }),
   ]);
   return c.json({ ok: true });
 });
@@ -328,12 +337,7 @@ platformRoutes.post("/users/:userId/activate", async (c) => {
 platformRoutes.delete("/users/:userId", async (c) => {
   const actor = c.get("user"); const u = await loadTargetUser(c); const now = isoNow(c.get("deps").now());
   await c.env.DB.batch([
-    c.env.DB.prepare("UPDATE memberships SET status = 'suspended' WHERE user_id = ?").bind(u.id), // tenant-ok: vínculos do usuário excluído (todas as organizações)
-    c.env.DB.prepare("DELETE FROM customer_accounts WHERE user_id = ?").bind(u.id), // tenant-ok: vínculos de cliente do usuário excluído
-    c.env.DB.prepare("DELETE FROM push_subscriptions WHERE user_id = ?").bind(u.id),
-    c.env.DB.prepare("DELETE FROM notifications WHERE user_id = ?").bind(u.id),
-    c.env.DB.prepare("DELETE FROM user_appearance WHERE user_id = ?").bind(u.id),
-    c.env.DB.prepare("UPDATE users SET status = 'suspended', email = NULL, email_norm = NULL, email_verified = 0, display_name = NULL, sessions_valid_after = ?, updated_at = ? WHERE id = ?").bind(Math.floor(c.get("deps").now().getTime() / 1000) + 1, now, u.id), // tenant-ok: users é escopo global
+    ...anonymizeUserStmts(c.env.DB, u.id, Math.floor(c.get("deps").now().getTime() / 1000), now, { freeLogin: false }),
     auditStmt(c.env.DB, { orgId: null, actorUserId: actor.id, action: "user.deleted", entity: "user", entityId: u.id, now }),
   ]);
   return c.json({ ok: true });
@@ -371,4 +375,106 @@ platformRoutes.get("/pix-preview", async (c) => {
   const s = await loadSettings(c.env.DB);
   if (!s.pix_key || !s.pix_name || !s.pix_city) return c.json({ pix: null });
   return c.json({ pix: pixPayload({ key: s.pix_key, name: s.pix_name, city: s.pix_city, amountCents: 25000 }) });
+});
+
+// ---- LGPD: pedidos dos titulares ----
+platformRoutes.get("/privacy-requests", async (c) => {
+  const { results } = await c.env.DB.prepare(
+    "SELECT id, protocol, contact_email, kind, message, status, response, due_at, created_at, updated_at FROM privacy_requests ORDER BY (status IN ('open','in_progress')) DESC, due_at LIMIT 200",
+  ).all();
+  return c.json({ requests: results });
+});
+platformRoutes.patch("/privacy-requests/:id", async (c) => {
+  const actor = c.get("user"); const now = isoNow(c.get("deps").now());
+  const b = await parseBody(c, z.object({ status: z.enum(["open", "in_progress", "done", "rejected"]), response: z.string().trim().max(2000).nullable().optional() }).strict());
+  const r = await c.env.DB.prepare("SELECT id, protocol, user_id FROM privacy_requests WHERE id = ?").bind(c.req.param("id")).first<{ id: string; protocol: string; user_id: string | null }>();
+  if (!r) throw notFound();
+  await c.env.DB.batch([
+    c.env.DB.prepare("UPDATE privacy_requests SET status = ?, response = COALESCE(?, response), updated_at = ? WHERE id = ?").bind(b.status, b.response ?? null, now, r.id),
+    auditStmt(c.env.DB, { orgId: null, actorUserId: actor.id, action: "privacy_request.updated", entity: "privacy_request", entityId: r.protocol, details: { status: b.status }, now }),
+    ...(r.user_id ? [notifyStmt(c.env.DB, { userId: r.user_id, orgId: null, kind: "privacy", title: `Pedido ${r.protocol}: ${({ open: "aberto", in_progress: "em análise", done: "concluído", rejected: "não atendido" } as const)[b.status]}`, body: b.response ?? undefined, now })] : []),
+  ]);
+  return c.json({ ok: true });
+});
+
+// ---- Incidentes de segurança (registro por 5 anos; aviso aos afetados) ----
+const incidentBody = z.object({
+  title: z.string().trim().min(3).max(160),
+  severity: z.enum(["low", "medium", "high", "critical"]),
+  status: z.enum(["open", "contained", "closed"]).default("open"),
+  detectedAt: z.string().max(40),
+  description: z.string().trim().min(3).max(4000),
+  dataCategories: z.string().trim().max(1000).nullable().optional(),
+  affectedOrgIds: z.array(z.string().min(10).max(64)).max(5000).nullable().optional(),
+  measures: z.string().trim().max(4000).nullable().optional(),
+  anpdNotifiedAt: z.string().max(40).nullable().optional(),
+}).strict();
+const isoOk = (v: string | null | undefined) => v == null || !Number.isNaN(Date.parse(v));
+
+platformRoutes.get("/incidents", async (c) => {
+  const { results } = await c.env.DB.prepare("SELECT * FROM security_incidents ORDER BY detected_at DESC LIMIT 200").all();
+  return c.json({ incidents: results });
+});
+platformRoutes.post("/incidents", async (c) => {
+  const actor = c.get("user"); const now = isoNow(c.get("deps").now());
+  const b = await parseBody(c, incidentBody);
+  if (!isoOk(b.detectedAt) || !isoOk(b.anpdNotifiedAt)) throw new HttpError(400, "validation_error", "Data inválida");
+  const id = newId();
+  await c.env.DB.batch([
+    c.env.DB.prepare(
+      `INSERT INTO security_incidents (id, title, severity, status, detected_at, description, data_categories, affected_org_ids, measures, anpd_notified_at, holders_notified_at, created_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)`,
+    ).bind(id, b.title, b.severity, b.status, b.detectedAt, b.description, b.dataCategories ?? null, b.affectedOrgIds ? JSON.stringify(b.affectedOrgIds) : null, b.measures ?? null, b.anpdNotifiedAt ?? null, actor.id, now, now),
+    auditStmt(c.env.DB, { orgId: null, actorUserId: actor.id, action: "incident.created", entity: "security_incident", entityId: id, details: { severity: b.severity }, now }),
+  ]);
+  return c.json({ id }, 201);
+});
+platformRoutes.patch("/incidents/:id", async (c) => {
+  const actor = c.get("user"); const now = isoNow(c.get("deps").now());
+  const b = await parseBody(c, incidentBody.partial().strict());
+  if (!isoOk(b.detectedAt) || !isoOk(b.anpdNotifiedAt)) throw new HttpError(400, "validation_error", "Data inválida");
+  const cur = await c.env.DB.prepare("SELECT id FROM security_incidents WHERE id = ?").bind(c.req.param("id")).first();
+  if (!cur) throw notFound();
+  await c.env.DB.batch([
+    c.env.DB.prepare(
+      `UPDATE security_incidents SET title = COALESCE(?, title), severity = COALESCE(?, severity), status = COALESCE(?, status), detected_at = COALESCE(?, detected_at),
+              description = COALESCE(?, description), data_categories = COALESCE(?, data_categories), affected_org_ids = COALESCE(?, affected_org_ids),
+              measures = COALESCE(?, measures), anpd_notified_at = COALESCE(?, anpd_notified_at), updated_at = ? WHERE id = ?`,
+    ).bind(b.title ?? null, b.severity ?? null, b.status ?? null, b.detectedAt ?? null, b.description ?? null, b.dataCategories ?? null,
+      b.affectedOrgIds ? JSON.stringify(b.affectedOrgIds) : null, b.measures ?? null, b.anpdNotifiedAt ?? null, now, c.req.param("id")),
+    auditStmt(c.env.DB, { orgId: null, actorUserId: actor.id, action: "incident.updated", entity: "security_incident", entityId: c.req.param("id"), now }),
+  ]);
+  return c.json({ ok: true });
+});
+/**
+ * Avisa no app os afetados por um incidente: os donos e a equipe das barbearias atingidas (ou de todas, se o incidente não
+ * listar barbearias). Envio só com confirmação explícita, depois de o texto ter sido revisado (por quem responde pela LGPD).
+ */
+platformRoutes.post("/incidents/:id/notify", async (c) => {
+  const actor = c.get("user"); const now = isoNow(c.get("deps").now());
+  const b = await parseBody(c, z.object({ confirm: z.literal(true), message: z.string().trim().min(20).max(1500) }).strict());
+  const inc = await c.env.DB.prepare("SELECT id, title, affected_org_ids FROM security_incidents WHERE id = ?").bind(c.req.param("id")).first<{ id: string; title: string; affected_org_ids: string | null }>();
+  if (!inc) throw notFound();
+  const orgIds = inc.affected_org_ids ? (JSON.parse(inc.affected_org_ids) as string[]) : null;
+  const { results } = orgIds
+    ? await c.env.DB.prepare(`SELECT DISTINCT m.user_id AS id FROM memberships m WHERE m.status = 'active' AND m.user_id IS NOT NULL AND m.organization_id IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(orgIds)).all<{ id: string }>() // tenant-ok: aviso de incidente às barbearias listadas (json_each sobre organization_id)
+    : await c.env.DB.prepare("SELECT DISTINCT user_id AS id FROM memberships WHERE status = 'active' AND user_id IS NOT NULL").all<{ id: string }>(); // tenant-ok: incidente geral, aviso a todas as equipes
+  const stmts = results.map((u) => notifyStmt(c.env.DB, { userId: u.id, orgId: null, kind: "security_incident", title: "Aviso de segurança", body: b.message, now }));
+  for (let i = 0; i < stmts.length; i += 90) await c.env.DB.batch(stmts.slice(i, i + 90));
+  await c.env.DB.batch([
+    c.env.DB.prepare("UPDATE security_incidents SET holders_notified_at = ?, updated_at = ? WHERE id = ?").bind(now, now, inc.id),
+    auditStmt(c.env.DB, { orgId: null, actorUserId: actor.id, action: "incident.holders_notified", entity: "security_incident", entityId: inc.id, details: { recipients: results.length }, now }),
+  ]);
+  return c.json({ ok: true, recipients: results.length });
+});
+
+/** Eventos de segurança recentes (para o administrador acompanhar): ações sensíveis da trilha de auditoria. */
+platformRoutes.get("/security-events", async (c) => {
+  const { results } = await c.env.DB.prepare(
+    `SELECT a.action, a.entity, a.entity_id, a.created_at, a.organization_id, u.email AS actor_email FROM audit_logs a LEFT JOIN users u ON u.id = a.actor_user_id
+      WHERE a.action IN ('mfa.locked','mfa.disabled','mfa.enabled','mfa.recovery_used','session.revoked_all','user.deleted','user.deleted_by_holder','user.suspended',
+                         'org.deleted','org.deleted_by_owner','customer.exported','user.exported','incident.created','incident.holders_notified','privacy_request.created','member.added','member.updated','member.removed')
+      ORDER BY a.created_at DESC LIMIT 200`,
+  ).all(); // tenant-ok: visão da plataforma sobre a trilha de auditoria (administrador com 2FA)
+  return c.json({ events: results });
 });

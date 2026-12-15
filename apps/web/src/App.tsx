@@ -3,11 +3,13 @@ import { Discover } from "./pages/Discover";
 import { Unsubscribe } from "./pages/Unsubscribe";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { InstallBanner } from "./components/InstallBanner";
+import { CookieBanner } from "./components/CookieBanner";
 import { AdminApp } from "./pages/admin/Admin";
 import { CustomerPortal } from "./pages/Customer";
 import { Landing } from "./pages/Landing";
-import { Privacy, Terms } from "./pages/Legal";
+import { Cookies, Faq, Privacy, Terms } from "./pages/Legal";
 import { Login } from "./pages/Login";
+import { Account } from "./pages/Account";
 import { Platform } from "./pages/Platform";
 import { ManageAppointment, PublicBooking } from "./pages/PublicBooking";
 import { CardPage } from "./pages/CardPage";
@@ -19,6 +21,7 @@ export function App() {
       <Routes>
         <Route path="/" element={hostedSlug() ? <Site hosted /> : <Landing />} />
         <Route path="/entrar" element={<Login />} />
+        <Route path="/conta" element={<Account />} />
         <Route path="/b/:slug" element={<PublicBooking />} />
         <Route path="/s/:slug" element={<Site />} />
         <Route path="/k/:slug" element={<CardPage />} />
@@ -31,9 +34,12 @@ export function App() {
         <Route path="/sair" element={<Unsubscribe />} />
         <Route path="/termos" element={<Terms />} />
         <Route path="/privacidade" element={<Privacy />} />
+        <Route path="/cookies" element={<Cookies />} />
+        <Route path="/ajuda" element={<Faq />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       <InstallBanner />
+      <CookieBanner />
     </>
   );
 }

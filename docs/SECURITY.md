@@ -66,3 +66,32 @@ Chaves de API de IA cadastradas no painel são cifradas (AES-GCM, `AI_KEY_SECRET
 ## Monte seu visual (foto do cliente) — 2026-12-08
 
 Dado pessoal sensível em potencial (imagem de rosto). Mitigações: consentimento + 18+ obrigatórios no corpo da requisição; foto só em memória, sem persistência/log/cache; EXIF removido no cliente; validação de magic bytes e tamanho; rate limit por usuário e cota por organização; recurso desligado por padrão e controlado pelo dono; prompt sem inferência de atributos sensíveis; saída sanitizada. Risco residual: o provedor de IA escolhido processa a imagem sob os termos dele (informado ao cliente na tela). Ver LGPD no documento legal antes de ativar em produção.
+
+## Revisão de 2026-12-15 — segurança da conta e LGPD (ADR-040)
+
+Auditoria do código + correções. Status pela regra "só aprovado o que foi testado":
+
+| Requisito | Situação | Evidência | Pendência |
+|---|---|---|---|
+| Senhas com hash forte | APROVADO (por desenho) | Senha só no Firebase Auth (scrypt); nenhuma tabela/log com senha (`grep` no código) | Política de senha do Firebase (exige plano Identity Platform) não ativada; regra no app: 8+ caracteres, lista de comuns, HIBP |
+| Limite de tentativas de login | PARCIAL | Firebase bloqueia (`auth/too-many-requests`); app aplica espera progressiva; 2FA bloqueia 15 min após 5 erros (teste) | O limite de senha é do Google (não testado aqui) |
+| Mensagem única de erro | APROVADO | `authErrorMessage`: e-mail inexistente e senha errada = mesma mensagem; "esqueci a senha" sempre igual | Ligar *Email enumeration protection* no Firebase |
+| Link de recuperação | APROVADO (por desenho) | Firebase: código aleatório, uso único, 1 hora | — |
+| Sessão que expira + cookie HttpOnly/Secure | APROVADO | `security.test.ts`: atributos do cookie, hash no banco, inatividade 3 dias, máximo 14 dias, sair, aparelhos | Não testado no navegador real em produção |
+| CSRF | APROVADO | escrita por cookie exige a origem do app (teste); SameSite=Strict | — |
+| 2FA administradores | APROVADO | TOTP (vetor RFC 6238), recuperação de uso único, anti-reuso, bloqueio, `/plataforma` exige (testes) | Criar `MFA_SECRET` e ativar a sua 2FA |
+| Validação no servidor | APROVADO | Zod estrito em todas as rotas; testes de campo extra/limites | — |
+| Segredos fora do navegador | APROVADO | `scripts/check-secrets.mjs --dist` no CI | Ativar *Secret scanning* no GitHub |
+| Regra de acesso por tabela (RLS) | APROVADO | D1 sem acesso externo; `docs/ISOLATION.md` lista todas as tabelas (teste falha se faltar uma); matriz de isolamento; varredura de SQL | — |
+| LGPD: finalidade/base legal | PARCIAL | `docs/LGPD-DATA-MAP.md` + Política | Revisão jurídica |
+| Excluir conta e dados | APROVADO | `DELETE /me/account` e `DELETE /orgs/:id` com senha recente (testes, inclui histórico append-only) | — |
+| Pedidos do titular | APROVADO | protocolo, prazo 15 dias, resposta notificada (teste) | — |
+| Aviso de vazamento | PARCIAL | Registro de incidentes não apagável + aviso no app aos afetados (teste); plano `docs/INCIDENT-RESPONSE.md` | Comunicação à ANPD é manual |
+| Banner/política de cookies | APROVADO (código) | Banner com aceitar/recusar/personalizar iguais; nada opcional carrega antes | Não testado visualmente em produção |
+| Cabeçalhos HTTP | APROVADO | HSTS, CSP (igual ao `_headers`, teste), nosniff, frame DENY, Referrer-Policy, Permissions-Policy | — |
+| Backups | PARCIAL | D1 Time Travel (bookmark no log de cada deploy) | Restauração nunca testada |
+| Dependências | APROVADO | `pnpm audit` limpo (overrides para `websocket-driver` e `@grpc/grpc-js`), Dependabot | — |
+
+Corrigido nesta revisão (bug real): excluir uma barbearia com qualquer agendamento falhava (gatilhos append-only bloqueavam o DELETE). Agora a exclusão marca a organização em `org_purges` dentro da mesma transação; fora dela, as tabelas continuam protegidas (teste).
+
+Riscos residuais: o login por senha acontece no Google (não auditável aqui); rate limit de criação de sessão é em memória (por isolate); quem tem acesso ao painel da Cloudflare (banco + segredos) consegue ler dados — proteja essa conta com 2FA.

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { APP_NAME } from "../config/app";
+import { getConsent, onConsent } from "../lib/consent";
 import { Button } from "./ui";
 
 interface BIPEvent extends Event { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> }
@@ -10,6 +11,9 @@ const safeSet = () => { try { localStorage.setItem(KEY, "1"); } catch { /* ignor
 export function InstallBanner() {
   const [evt, setEvt] = useState<BIPEvent | null>(null);
   const [hidden, setHidden] = useState(safeGet() === "1");
+  // espera a escolha de cookies (os dois avisos ficam no mesmo lugar da tela)
+  const [chosen, setChosen] = useState(getConsent() !== null);
+  useEffect(() => onConsent(() => setChosen(true)), []);
   const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
 
@@ -19,7 +23,7 @@ export function InstallBanner() {
     return () => window.removeEventListener("beforeinstallprompt", h);
   }, []);
 
-  if (standalone || hidden || (!evt && !ios)) return null;
+  if (standalone || hidden || !chosen || (!evt && !ios)) return null;
   const close = () => { safeSet(); setHidden(true); };
   return (
     <div role="region" aria-label="Instalar aplicativo" className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-md rounded-2xl border border-line bg-panel p-3 shadow-xl">

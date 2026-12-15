@@ -28,6 +28,8 @@ export interface Env {
   PLATFORM_ADMIN_EMAILS?: string;
   /** Segredo (>= 32 caracteres) que cifra as chaves de IA cadastradas no painel. Sem ele, o painel não aceita chaves. */
   AI_KEY_SECRET?: string;
+  /** Segredo (>= 32 caracteres) que cifra os segredos da verificação em duas etapas (2FA). Sem ele, usa AI_KEY_SECRET; sem nenhum, a 2FA fica indisponível. */
+  MFA_SECRET?: string;
   /** IA assistiva — todas opcionais; um provedor só entra na cadeia se a chave existir. Chaves via `wrangler secret put`. */
   AI_PROVIDER_ORDER?: string; // ex.: "gemini,groq,openrouter,workers-ai,xai" (padrão)
   GEMINI_API_KEY?: string;
@@ -118,6 +120,8 @@ export interface TokenClaims {
   name: string | null;
   /** Instante de emissão (epoch segundos). */
   iat: number;
+  /** Instante em que a pessoa digitou a senha / entrou pelo Google (epoch segundos). Serve para exigir login recente em ações sensíveis. */
+  authTime?: number;
 }
 
 export interface AppDeps {

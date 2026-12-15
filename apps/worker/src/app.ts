@@ -5,6 +5,7 @@ import { ZodError } from "zod";
 import type { AppDeps } from "./env";
 import { withDeps, type AppEnv } from "./auth/middleware";
 import { HttpError } from "./lib/http";
+import { authRoutes } from "./routes/auth";
 import { meRoutes } from "./routes/me";
 import { orgRoutes } from "./routes/orgs";
 import { platformRoutes } from "./routes/platform";
@@ -77,6 +78,12 @@ async function serveCard(c: import("hono").Context<AppEnv>, slug: string): Promi
     .transform(new Response(shell.body, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60" } }));
 }
 
+/**
+ * Mesma CSP de apps/web/public/_headers (um teste confere que são iguais). Aplicada às páginas HTML que o Worker monta
+ * (/s, /k e subdomínios), que não passam pelo _headers dos arquivos estáticos.
+ */
+export const HTML_CSP = "default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://apis.google.com https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/ https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://firebaseinstallations.googleapis.com https://recaptchaenterprise.googleapis.com https://api.pwnedpasswords.com https://cloudflareinsights.com; frame-src https://challenges.cloudflare.com https://*.firebaseapp.com https://accounts.google.com https://www.google.com/recaptcha/ https://recaptcha.google.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests";
+
 export function createApp(deps: AppDeps): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
   app.use("*", withDeps(deps));
@@ -87,6 +94,9 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
     c.header("X-Content-Type-Options", "nosniff");
     c.header("Referrer-Policy", "no-referrer");
     c.header("X-Frame-Options", "DENY");
+    c.header("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+    c.header("Permissions-Policy", "camera=(self), microphone=(), geolocation=(), payment=()");
+    if ((c.res.headers.get("content-type") ?? "").includes("text/html") && !c.res.headers.has("Content-Security-Policy")) c.header("Content-Security-Policy", HTML_CSP);
     if (!c.res.headers.has("Cache-Control")) c.header("Cache-Control", "no-store");
   });
 
@@ -97,7 +107,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
         const allowed = String(c.env.ALLOWED_ORIGINS ?? "").split(",").map((s: string) => s.trim()).filter(Boolean);
         return allowed.includes(origin) ? origin : null;
       },
-      allowHeaders: ["Authorization", "Content-Type", "Idempotency-Key"],
+      allowHeaders: ["Authorization", "Content-Type", "Idempotency-Key", "X-Reauth-Token"],
       allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
       maxAge: 600,
     }),
@@ -111,6 +121,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   app.get("/api/health", (c) => c.json({ ok: true, app: c.env.APP_NAME, env: c.env.ENVIRONMENT }));
   app.route("/api/public/sites", publicSiteRoutes);
   app.route("/api/public", publicRoutes);
+  app.route("/api/auth", authRoutes);
   app.route("/api/me", meRoutes);
   app.route("/api/orgs", orgRoutes);
   app.route("/api/platform", platformRoutes);

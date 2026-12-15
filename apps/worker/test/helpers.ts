@@ -40,6 +40,8 @@ export interface TokenOpts {
   aud?: string;
   iss?: string;
   rogue?: boolean;
+  /** Momento do login (auth_time), em segundos; padrão = agora. */
+  authTime?: number;
 }
 
 export async function signToken(o: TokenOpts): Promise<string> {
@@ -51,7 +53,7 @@ export async function signToken(o: TokenOpts): Promise<string> {
     sub: o.uid,
     iat: o.iat ?? nowSec,
     exp: o.exp ?? nowSec + 3600,
-    auth_time: nowSec,
+    auth_time: o.authTime ?? nowSec,
     ...(o.email !== null ? { email: o.email ?? `${o.uid}@teste.local`, email_verified: o.verified ?? true } : {}),
     ...(o.name ? { name: o.name } : {}),
   };
@@ -156,7 +158,11 @@ export async function api<T = any>(
   opts: { token?: string; body?: unknown; headers?: Record<string, string> } = {},
 ): Promise<Res<T>> {
   const headers: Record<string, string> = { ...(opts.headers ?? {}) };
-  if (opts.token) headers.authorization = `Bearer ${opts.token}`;
+  // "cookie:<valor>" = sessão do app em cookie (com a origem do próprio app, como faz o navegador)
+  if (opts.token?.startsWith("cookie:")) {
+    headers.cookie = `__Host-nr_sid=${opts.token.slice(7)}`;
+    if (!headers.origin) headers.origin = "https://naregua.test";
+  } else if (opts.token) headers.authorization = `Bearer ${opts.token}`;
   if (opts.body !== undefined) headers["content-type"] = "application/json";
   const res = await app.fetch(
     new Request(`https://naregua.test${path}`, { method, headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body) }),
@@ -265,8 +271,63 @@ export async function bookedCustomer(shop: Shop, opts: { hour?: number; phone?: 
   return { token, uid, email, apptId: appt.body.appointment.id as string, customerId: await apptCustomerId(appt.body.appointment.id) };
 }
 
-/** Administrador da plataforma: e-mail verificado listado em PLATFORM_ADMIN_EMAILS (wrangler.test.jsonc). */
-export const platformToken = () => signToken({ uid: "plat-admin", email: "dona@plataforma.test", verified: true });
+/** Troca um ID token por uma sessão em cookie (como o app faz depois do login). Devolve "cookie:<valor>" para usar em `api()`. */
+export async function sessionFor(idToken: string, opts: { ua?: string; code?: () => Promise<string> } = {}): Promise<{ token: string; mfaRequired: boolean; status: number }> {
+  const res = await app.fetch(new Request("https://naregua.test/api/auth/session", { method: "POST", headers: { authorization: `Bearer ${idToken}`, origin: "https://naregua.test", "user-agent": opts.ua ?? "Mozilla/5.0 (Linux; Android 14) Chrome/130.0" } }), E);
+  const set = res.headers.get("set-cookie") ?? "";
+  const body = (await res.json().catch(() => ({}))) as { mfaRequired?: boolean };
+  const v = /__Host-nr_sid=([^;]+)/.exec(set)?.[1] ?? "";
+  const token = `cookie:${v}`;
+  if (body.mfaRequired && opts.code) {
+    const r = await api("POST", "/api/auth/mfa", { token, body: { code: await opts.code() } });
+    if (r.status !== 200) throw new Error(`sessionFor mfa: ${r.status} ${JSON.stringify(r.body)}`);
+    return { token, mfaRequired: false, status: res.status };
+  }
+  return { token, mfaRequired: !!body.mfaRequired, status: res.status };
+}
+
+/** Código TOTP atual do usuário (o teste lê o segredo cifrado no banco com o mesmo segredo do servidor). */
+export async function currentTotp(userId: string, step = 0): Promise<string> {
+  const { open } = await import("../src/lib/secretbox");
+  const { totpAt, stepAt } = await import("../src/lib/totp");
+  const row = await E.DB.prepare("SELECT secret_sealed FROM user_mfa WHERE user_id = ?").bind(userId).first<{ secret_sealed: string }>();
+  const plain = await open(row!.secret_sealed, (E as unknown as { AI_KEY_SECRET: string }).AI_KEY_SECRET, `mfa:${userId}`);
+  return totpAt(plain!, stepAt(clock.ms) + step);
+}
+
+/** Ativa a 2FA para a sessão dada (cadastro completo pelo app). Devolve os códigos de recuperação. */
+export async function enableMfa(token: string): Promise<string[]> {
+  const setup = await api("POST", "/api/me/mfa/setup", { token });
+  if (setup.status !== 200) throw new Error(`enableMfa setup: ${setup.status} ${JSON.stringify(setup.body)}`);
+  const { totpAt, stepAt } = await import("../src/lib/totp");
+  const r = await api("POST", "/api/me/mfa/enable", { token, body: { code: await totpAt(setup.body.secret, stepAt(clock.ms)) } });
+  if (r.status !== 200) throw new Error(`enableMfa: ${r.status} ${JSON.stringify(r.body)}`);
+  return r.body.recoveryCodes;
+}
+
+let platformCookie: string | null = null;
+/**
+ * Administrador da plataforma: e-mail verificado listado em PLATFORM_ADMIN_EMAILS (wrangler.test.jsonc).
+ * O painel exige 2FA: devolve uma sessão em cookie com a 2FA ativa e provada (reaproveitada enquanto for válida).
+ */
+export async function platformToken(who: { uid: string; email: string } = { uid: "plat-admin", email: "dona@plataforma.test" }): Promise<string> {
+  const main = who.uid === "plat-admin";
+  if (main && platformCookie && (await api("GET", "/api/platform/security-status", { token: platformCookie })).status === 200) return platformCookie;
+  const id = await signToken({ uid: who.uid, email: who.email, verified: true });
+  const s = await sessionFor(id);
+  if (s.mfaRequired) {
+    const uid = (await E.DB.prepare("SELECT id FROM users WHERE firebase_uid = ?").bind(who.uid).first<{ id: string }>())!.id;
+    // passo seguinte ao último usado (o relógio de teste é fixo)
+    const last = (await E.DB.prepare("SELECT last_step FROM user_mfa WHERE user_id = ?").bind(uid).first<{ last_step: number }>())!.last_step;
+    const { stepAt } = await import("../src/lib/totp");
+    const r = await api("POST", "/api/auth/mfa", { token: s.token, body: { code: await currentTotp(uid, last - stepAt(clock.ms) + 1) } });
+    if (r.status !== 200) throw new Error(`platformToken mfa: ${r.status} ${JSON.stringify(r.body)}`);
+  } else {
+    await enableMfa(s.token);
+  }
+  if (main) platformCookie = s.token;
+  return s.token;
+}
 
 /** Põe a organização num plano com rede/franquia (nenhum plano comercial inclui rede; o plano de teste é criado pela plataforma). */
 export async function giveNetworkPlan(orgId: string): Promise<void> {

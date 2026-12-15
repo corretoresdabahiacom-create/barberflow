@@ -19,6 +19,10 @@
       "workerd",
       "@firebase/util",
       "protobufjs"
-    ]
+    ],
+    "overrides": {
+      "websocket-driver": ">=0.8.3",
+      "@grpc/grpc-js": ">=1.13.6"
+    }
   }
 }

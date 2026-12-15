@@ -11,10 +11,12 @@ import { isoNow, newId } from "../lib/util";
 import { meExtraRoutes } from "./meExtra";
 import { loadPublicUnit } from "./public";
 import { styleRoutes } from "./style";
+import { securityRoutes } from "./security";
 
 export const meRoutes = new Hono<AppEnv>();
 meRoutes.use("*", requireAuth);
 meRoutes.route("/", styleRoutes);
+meRoutes.route("/", securityRoutes);
 
 // Tema PESSOAL do painel: independente da identidade pública da barbearia (org_branding) e restrito ao próprio usuário.
 meRoutes.get("/appearance", async (c) => {
@@ -119,9 +121,10 @@ meRoutes.post("/terms", async (c) => {
 meRoutes.post("/sessions/revoke", async (c) => {
   const user = c.get("user");
   const nowSec = Math.floor(c.get("deps").now().getTime() / 1000) + 1;
-  await c.env.DB.prepare("UPDATE users SET sessions_valid_after = ?, updated_at = ? WHERE id = ?")
-    .bind(nowSec, isoNow(c.get("deps").now()), user.id)
-    .run();
+  await c.env.DB.batch([
+    c.env.DB.prepare("UPDATE users SET sessions_valid_after = ?, updated_at = ? WHERE id = ?").bind(nowSec, isoNow(c.get("deps").now()), user.id),
+    c.env.DB.prepare("UPDATE auth_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL").bind(isoNow(c.get("deps").now()), user.id),
+  ]);
   await audit(c.env.DB, { orgId: null, actorUserId: user.id, action: "session.revoked_all", entity: "user", entityId: user.id, now: isoNow(c.get("deps").now()) });
   return c.json({ ok: true });
 });

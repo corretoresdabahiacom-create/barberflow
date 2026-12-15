@@ -177,15 +177,15 @@ export function PublicBooking() {
       {slot && (
         <section ref={formRef} aria-labelledby="s4" className="space-y-3 rise scroll-mt-4">
           <h2 id="s4" className="font-bold">Seus dados</h2>
-          <Field label="Nome"><Input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" /></Field>
-          <Field label="WhatsApp / telefone" hint="Com DDD. Usado só para este agendamento."><Input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" autoComplete="tel" /></Field>
-          <Field label="E-mail (opcional)"><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" /></Field>
+          <Field label="Nome"><Input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={120} /></Field>
+          <Field label="WhatsApp / telefone" hint="Com DDD. Usado só para este agendamento."><Input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" autoComplete="tel" maxLength={25} /></Field>
+          <Field label="E-mail (opcional)"><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" maxLength={254} /></Field>
           <label className="flex items-start gap-2 text-sm text-mute">
             <input type="checkbox" checked={mkt} onChange={(e) => setMkt(e.target.checked)} className="mt-1" />
             <span>Aceito receber novidades e promoções desta barbearia (opcional; você pode revogar quando quiser).</span>
           </label>
           {siteKey ? <Turnstile siteKey={siteKey} onToken={onToken} /> : <Notice kind="warn">Agendamento online temporariamente indisponível (verificação anti-robô não configurada). Ligue para a barbearia.</Notice>}
-          <p className="text-xs text-mute">Ao agendar você concorda com os <Link to="/termos" className="underline">Termos</Link> e a <Link to="/privacidade" className="underline">Política de Privacidade</Link>.</p>
+          <p className="text-xs text-mute">Seus dados (nome, telefone e, se informado, e-mail) vão para {page?.unit.organizationName ?? "a barbearia"}, que os usa só para este agendamento e para avisar você sobre ele (execução do serviço pedido). Promoções só com a caixa acima marcada. Você pode pedir acesso, correção ou exclusão a qualquer momento. Ao agendar você concorda com os <Link to="/termos" className="underline">Termos</Link>; veja a <Link to="/privacidade" className="underline">Política de Privacidade</Link>.</p>
         </section>
       )}
 

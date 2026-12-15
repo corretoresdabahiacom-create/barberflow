@@ -75,6 +75,14 @@ O job `deploy` de `.github/workflows/ci.yml` roda em push na `main` depois dos t
 ## 2e. Segredo das chaves de IA
 Para o painel guardar chaves de IA, crie o Secret `AI_KEY_SECRET` (32+ caracteres aleatórios, ex.: `openssl rand -base64 32`) em Workers → barberflow → Settings → Variables and Secrets. Não coloque em `vars` do wrangler.jsonc. Guarde uma cópia no seu gerenciador de senhas: se for perdido, as chaves salvas precisam ser recadastradas.
 
+## 2f. Segurança da conta (obrigatório, gratuito)
+1. **Segredo da 2FA**: crie o Secret `MFA_SECRET` (32+ caracteres aleatórios, ex.: `openssl rand -base64 32`) em Workers → barberflow → Settings → Variables and Secrets. Guarde uma cópia no gerenciador de senhas. Sem ele, a 2FA usa `AI_KEY_SECRET`; sem nenhum dos dois, a 2FA fica indisponível e o painel `/plataforma` **não** exige 2FA (para não trancar você fora). **Trocar o segredo invalida as 2FA já ativadas** (cada pessoa entra com um código de recuperação e ativa de novo).
+2. **Ative a sua 2FA**: entre no app → Privacidade e segurança → Ativar verificação em duas etapas. A partir daí o `/plataforma` só abre com o código. Guarde os 10 códigos de recuperação fora do celular. Perdeu tudo? Apague a linha da sua conta em `user_mfa` pelo painel do D1 (só o dono do Cloudflare consegue) e ative de novo.
+3. **Firebase → Authentication → Settings**: ligue **Email enumeration protection** (impede descobrir quais e-mails têm conta) e confira **Authorized domains** (só os seus endereços). Em **User actions**, mantenha "Enable create (sign-up)" e "Enable delete" ligados (a exclusão de conta pelo app apaga também o login).
+4. **Firebase → Authentication → Templates**: personalize o e-mail de redefinição de senha (o link é aleatório, vale uma vez e expira em 1 hora).
+5. (Opcional) **Estatística sem cookies**: Cloudflare → Web Analytics → adicionar site → copie o token para a variável do GitHub `VITE_CF_BEACON_TOKEN`. Só carrega depois que o visitante aceita no aviso de cookies.
+6. (Opcional, recomendado) **GitHub → Settings → Branches**: proteja a `main` (exigir o CI verde antes de mesclar) e ative **Secret scanning** e **Dependabot alerts** em Code security.
+
 ## Endereço próprio dos sites (slug.seudominio.com.br)
 Uma vez só (depois vale para todas as barbearias, sem DNS por cliente):
 1. Tenha um domínio (o único custo possível; `workers.dev` não aceita subdomínios curinga) e adicione-o ao Cloudflare (plano gratuito).

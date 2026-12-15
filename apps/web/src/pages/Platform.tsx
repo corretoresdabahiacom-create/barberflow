@@ -11,7 +11,7 @@ const dt = (s: string | null) => (s ? new Date(s).toLocaleDateString("pt-BR") : 
 const STATE: Record<string, [string, string]> = {
   ok: ["Em dia", "text-ok"], due_soon: ["Vence em breve", "text-warn"], overdue: ["Em atraso", "text-bad"], suspended: ["Suspensa", "text-bad"], none: ["Sem cobrança", "text-mute"],
 };
-const TABS = [["painel", "Financeiro"], ["assinaturas", "Assinaturas"], ["acessos", "Acessos"], ["planos", "Planos"], ["config", "PIX e suporte"]] as const;
+const TABS = [["painel", "Financeiro"], ["assinaturas", "Assinaturas"], ["acessos", "Acessos"], ["planos", "Planos"], ["config", "PIX e suporte"], ["lgpd", "Pedidos LGPD"], ["incidentes", "Incidentes"], ["seguranca", "Segurança"]] as const;
 type Tab = (typeof TABS)[number][0];
 
 /** Painel do desenvolvedor (operador do SaaS). A autorização é do servidor: quem não é administrador recebe 404. */
@@ -19,10 +19,13 @@ export function Platform() {
   const auth = useAuth();
   const [tab, setTab] = useState<Tab>("painel");
   const [ok, setOk] = useState<boolean | null>(null);
-  useEffect(() => { if (auth.user) P("/settings").then(() => setOk(true)).catch(() => setOk(false)); }, [auth.user]);
+  const [why, setWhy] = useState<string>("");
+  useEffect(() => { if (auth.user) P("/settings").then(() => setOk(true)).catch((e) => { setWhy((e as { code?: string })?.code ?? ""); setOk(false); }); }, [auth.user]);
   if (!auth.ready) return <div className="p-6"><Spinner /></div>;
   if (!auth.user) return <Navigate to="/entrar?next=/plataforma" replace />;
   if (ok === null) return <div className="p-6"><Spinner /></div>;
+  if (!ok && why === "mfa_enrollment_required") return <main className="mx-auto max-w-xl space-y-3 p-6"><Notice kind="warn">O painel da plataforma vê dados de todas as barbearias, por isso exige a verificação em duas etapas. Ative em Privacidade e segurança e volte aqui.</Notice><Link to="/conta" className="underline">Abrir Privacidade e segurança</Link></main>;
+  if (!ok && why === "mfa_required") return <main className="mx-auto max-w-xl space-y-3 p-6"><Notice kind="warn">Por segurança, saia e entre de novo usando o código do aplicativo autenticador.</Notice><Button variant="ghost" onClick={() => void auth.signOut()}>Sair</Button></main>;
   if (!ok) return <main className="mx-auto max-w-xl p-6"><Notice kind="error">Área indisponível para esta conta.</Notice></main>;
   return (
     <main className="mx-auto max-w-5xl space-y-4 px-4 py-6">
@@ -36,6 +39,9 @@ export function Platform() {
       {tab === "acessos" && <Accesses />}
       {tab === "planos" && <PlansTab />}
       {tab === "config" && <SettingsTab />}
+      {tab === "lgpd" && <PrivacyTab />}
+      {tab === "incidentes" && <IncidentsTab />}
+      {tab === "seguranca" && <SecurityTab />}
     </main>
   );
 }
@@ -264,6 +270,113 @@ function SettingsTab() {
         <Button disabled={busy} onClick={async () => { setMsg(null); if (await run(() => P("/settings", { method: "PUT", body: f }))) { setMsg("Configurações salvas."); await loadPreview(); } }}>Salvar</Button>
       </Card>
       {preview && <Card className="space-y-1"><h2 className="font-semibold">Conferir o PIX (exemplo de R$ 250,00)</h2><textarea readOnly rows={3} value={preview} className="w-full break-all rounded-[12px] border border-line bg-[var(--field-bg)] p-2 text-xs" aria-label="PIX copia e cola de exemplo" /><p className="text-xs text-mute">Cole no app do seu banco para conferir o nome e a chave antes de divulgar.</p></Card>}
+    </div>
+  );
+}
+
+const REQ_KIND: Record<string, string> = { access: "Acesso", correction: "Correção", deletion: "Exclusão", portability: "Portabilidade", sharing_info: "Compartilhamento", revoke_consent: "Revogar consentimento", other: "Outro" };
+
+/** Pedidos dos titulares (LGPD art. 18): prazo de 15 dias; a resposta aparece para o titular no app. */
+function PrivacyTab() {
+  const [list, setList] = useState<any[] | null>(null);
+  const [answer, setAnswer] = useState<Record<string, string>>({});
+  const { busy, error, setError, run } = useAsync();
+  const load = useCallback(() => P("/privacy-requests").then((r) => setList(r.requests)).catch((e) => setError(errMsg(e))), [setError]);
+  useEffect(() => { void load(); }, [load]);
+  if (!list) return error ? <Notice kind="error">{error}</Notice> : <Spinner />;
+  const late = (r: any) => ["open", "in_progress"].includes(r.status) && Date.parse(r.due_at) < Date.now();
+  return (
+    <div className="space-y-3">
+      <Notice>Prazo legal de resposta: até 15 dias. Confirme a identidade antes de entregar dados (o pedido feito pelo app já vem da conta logada). Pedidos sobre dados de clientes de uma barbearia devem ser repassados a ela, que é a controladora.</Notice>
+      {error && <Notice kind="error">{error}</Notice>}
+      {list.length === 0 && <p className="text-sm text-mute">Nenhum pedido até agora.</p>}
+      {list.map((r) => (
+        <Card key={r.id} className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2 font-semibold">{r.protocol}<span className="text-xs font-normal text-mute">{REQ_KIND[r.kind] ?? r.kind} · {r.contact_email ?? "conta excluída"} · prazo {dt(r.due_at)}</span>{late(r) && <span className="text-xs text-bad">ATRASADO</span>}</div>
+          {r.message && <p className="whitespace-pre-wrap text-sm">{r.message}</p>}
+          <Field label="Resposta ao titular"><Input value={answer[r.id] ?? r.response ?? ""} onChange={(e) => setAnswer({ ...answer, [r.id]: e.target.value })} maxLength={2000} /></Field>
+          <div className="flex flex-wrap gap-2">{(["in_progress", "done", "rejected"] as const).map((st) => (
+            <Button key={st} variant={st === "done" ? "primary" : "ghost"} className="!min-h-9" disabled={busy} onClick={() => void run(async () => { await P(`/privacy-requests/${r.id}`, { method: "PATCH", body: { status: st, response: (answer[r.id] ?? r.response ?? "").trim() || null } }); await load(); })}>{({ in_progress: "Em análise", done: "Concluir", rejected: "Recusar (com motivo)" } as const)[st]}</Button>
+          ))}<span className="self-center text-xs text-mute">Situação: {r.status}</span></div>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+/** Registro de incidentes (guardado por 5 anos, não pode ser apagado) e aviso às equipes afetadas. Ver docs/INCIDENT-RESPONSE.md. */
+function IncidentsTab() {
+  const [list, setList] = useState<any[] | null>(null);
+  const [f, setF] = useState({ title: "", severity: "medium", description: "", dataCategories: "", measures: "", orgIds: "" });
+  const [msg, setMsg] = useState<Record<string, string>>({});
+  const { busy, error, setError, run } = useAsync();
+  const load = useCallback(() => P("/incidents").then((r) => setList(r.incidents)).catch((e) => setError(errMsg(e))), [setError]);
+  useEffect(() => { void load(); }, [load]);
+  return (
+    <div className="space-y-3">
+      <Notice kind="warn">Incidente com risco ou dano relevante aos titulares: comunicar a ANPD e os titulares em até 3 dias úteis (Resolução CD/ANPD nº 15/2024). Siga o roteiro e os modelos de docs/INCIDENT-RESPONSE.md e valide o texto com quem responde pela LGPD antes de avisar.</Notice>
+      {error && <Notice kind="error">{error}</Notice>}
+      <Card className="space-y-2">
+        <h2 className="font-semibold">Registrar incidente</h2>
+        <Field label="Título"><Input value={f.title} maxLength={160} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
+        <Field label="Gravidade"><Select value={f.severity} onChange={(e) => setF({ ...f, severity: e.target.value })}><option value="low">Baixa</option><option value="medium">Média</option><option value="high">Alta</option><option value="critical">Crítica</option></Select></Field>
+        <Field label="O que aconteceu"><Input value={f.description} maxLength={4000} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
+        <Field label="Dados envolvidos (ex.: nome, telefone)"><Input value={f.dataCategories} maxLength={1000} onChange={(e) => setF({ ...f, dataCategories: e.target.value })} /></Field>
+        <Field label="Medidas tomadas"><Input value={f.measures} maxLength={4000} onChange={(e) => setF({ ...f, measures: e.target.value })} /></Field>
+        <Field label="IDs das barbearias afetadas (separados por vírgula; vazio = todas)"><Input value={f.orgIds} onChange={(e) => setF({ ...f, orgIds: e.target.value })} /></Field>
+        <Button disabled={busy || f.title.trim().length < 3 || f.description.trim().length < 3} onClick={() => void run(async () => {
+          const ids = f.orgIds.split(",").map((x) => x.trim()).filter(Boolean);
+          await P("/incidents", { method: "POST", body: { title: f.title.trim(), severity: f.severity, detectedAt: new Date().toISOString(), description: f.description.trim(), dataCategories: f.dataCategories.trim() || null, measures: f.measures.trim() || null, affectedOrgIds: ids.length ? ids : null } });
+          setF({ title: "", severity: "medium", description: "", dataCategories: "", measures: "", orgIds: "" }); await load();
+        })}>Registrar</Button>
+      </Card>
+      {!list ? <Spinner /> : list.map((i) => (
+        <Card key={i.id} className="space-y-2">
+          <div className="font-semibold">{i.title} <span className="text-xs font-normal text-mute">· {i.severity} · {i.status} · detectado {dt(i.detected_at)}</span></div>
+          <p className="text-sm">{i.description}</p>
+          <p className="text-xs text-mute">ANPD avisada: {dt(i.anpd_notified_at)} · titulares avisados: {dt(i.holders_notified_at)}</p>
+          <div className="flex flex-wrap gap-2">
+            {i.status !== "contained" && i.status !== "closed" && <Button variant="ghost" className="!min-h-9" disabled={busy} onClick={() => void run(async () => { await P(`/incidents/${i.id}`, { method: "PATCH", body: { status: "contained" } }); await load(); })}>Marcar contido</Button>}
+            {i.status !== "closed" && <Button variant="ghost" className="!min-h-9" disabled={busy} onClick={() => void run(async () => { await P(`/incidents/${i.id}`, { method: "PATCH", body: { status: "closed" } }); await load(); })}>Encerrar</Button>}
+            {!i.anpd_notified_at && <Button variant="ghost" className="!min-h-9" disabled={busy} onClick={() => void run(async () => { await P(`/incidents/${i.id}`, { method: "PATCH", body: { anpdNotifiedAt: new Date().toISOString() } }); await load(); })}>Registrar: ANPD comunicada hoje</Button>}
+          </div>
+          {!i.holders_notified_at && (
+            <div className="space-y-2 rounded-xl border border-line p-2">
+              <Field label="Aviso no app às equipes afetadas (texto revisado)"><Input value={msg[i.id] ?? ""} maxLength={1500} onChange={(e) => setMsg({ ...msg, [i.id]: e.target.value })} /></Field>
+              <Button disabled={busy || (msg[i.id] ?? "").trim().length < 20} onClick={() => void run(async () => {
+                if (!window.confirm("Enviar este aviso a todas as equipes afetadas? Não dá para desfazer.")) return;
+                const r = await P(`/incidents/${i.id}/notify`, { method: "POST", body: { confirm: true, message: (msg[i.id] ?? "").trim() } });
+                window.alert(`Aviso enviado a ${r.recipients} pessoa(s).`); await load();
+              })}>Avisar os afetados</Button>
+            </div>
+          )}
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+const EVENT_LABEL: Record<string, string> = {
+  "mfa.locked": "2FA bloqueada por erros", "mfa.disabled": "2FA desativada", "mfa.enabled": "2FA ativada", "mfa.recovery_used": "Código de recuperação usado",
+  "session.revoked_all": "Saiu de todos os aparelhos", "user.deleted": "Acesso excluído (plataforma)", "user.deleted_by_holder": "Conta excluída pelo titular", "user.suspended": "Acesso suspenso",
+  "org.deleted": "Barbearia excluída (plataforma)", "org.deleted_by_owner": "Barbearia excluída pelo dono", "customer.exported": "Exportação de cliente", "user.exported": "Titular baixou os dados",
+  "incident.created": "Incidente registrado", "incident.holders_notified": "Afetados avisados", "privacy_request.created": "Pedido LGPD aberto", "member.added": "Acesso de equipe concedido", "member.updated": "Permissão de equipe alterada", "member.removed": "Acesso de equipe removido",
+};
+function SecurityTab() {
+  const [ev, setEv] = useState<any[] | null>(null);
+  const [st, setSt] = useState<{ mfaConfigured: boolean; dedicatedMfaSecret: boolean } | null>(null);
+  const { error, setError } = useAsync();
+  useEffect(() => { P("/security-events").then((r) => setEv(r.events)).catch((e) => setError(errMsg(e))); P("/security-status").then(setSt).catch(() => undefined); }, [setError]);
+  return (
+    <div className="space-y-3">
+      {st && !st.mfaConfigured && <Notice kind="error">A verificação em duas etapas está DESLIGADA no servidor: crie o segredo MFA_SECRET (32+ caracteres aleatórios) no Worker da Cloudflare. Enquanto isso, o painel não exige 2FA.</Notice>}
+      {st && st.mfaConfigured && !st.dedicatedMfaSecret && <Notice kind="warn">A 2FA está usando o segredo AI_KEY_SECRET. Recomendado: criar um segredo próprio, MFA_SECRET. Atenção: trocar o segredo invalida as 2FA já ativadas (cada pessoa ativa de novo com um código de recuperação).</Notice>}
+      {error && <Notice kind="error">{error}</Notice>}
+      {!ev ? <Spinner /> : (
+        <Card className="!p-0"><ul className="divide-y divide-white/10 text-sm">{ev.length === 0 ? <li className="p-3 text-mute">Nenhum evento.</li> : ev.map((e, k) => (
+          <li key={k} className="flex flex-wrap justify-between gap-2 p-3"><span>{EVENT_LABEL[e.action] ?? e.action}{e.actor_email ? <span className="text-mute"> · {e.actor_email}</span> : null}</span><span className="text-xs text-mute">{new Date(e.created_at).toLocaleString("pt-BR")}</span></li>
+        ))}</ul></Card>
+      )}
     </div>
   );
 }

@@ -1,7 +1,9 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { normalizeEmail, ROLE_PERMISSIONS, ROLES, type Role } from "@naregua/shared";
-import { requireAuth, requireOrg, type AppEnv } from "../auth/middleware";
+import { mfaEnabled, requireAuth, requireOrg, type AppEnv } from "../auth/middleware";
+import { checkSecondFactor, purgeOrganizationStmts } from "../domain/privacy";
+import { requireRecentLogin } from "./security";
 import { allowedUnits, requirePerm } from "../auth/rbac";
 import { audit, auditStmt } from "../lib/audit";
 import { HttpError, notFound, parseBody } from "../lib/http";
@@ -119,6 +121,29 @@ scoped.patch("/", async (c) => {
 });
 
 // ----- Unidades -----
+/**
+ * O dono exclui a barbearia e TODOS os dados dela (clientes, agenda, financeiro…), com a mesma facilidade com que a criou.
+ * Exige: papel de dono, digitar o nome exato, login recente (senha de novo) e o código 2FA se estiver ativo.
+ * Fica guardado só o que a lei exige: trilha de auditoria e pagamentos feitos à plataforma.
+ */
+scoped.delete("/", async (c) => {
+  const org = c.get("org"); const user = c.get("user"); const nowMs = c.get("deps").now().getTime(); const now = isoNow(new Date(nowMs));
+  if (!org.memberships.some((m) => m.role === "owner")) throw new HttpError(403, "forbidden", "Só o dono pode excluir a barbearia");
+  const b = await parseBody(c, z.object({ confirmName: z.string().max(200), code: z.string().trim().min(6).max(16).optional() }).strict());
+  const row = await c.env.DB.prepare("SELECT name FROM organizations WHERE id = ?").bind(org.id).first<{ name: string }>();
+  if (!row || b.confirmName.trim() !== row.name) throw new HttpError(400, "confirm_mismatch", "Digite o nome exato da barbearia para confirmar");
+  await requireRecentLogin(c, user);
+  if (await mfaEnabled(c.env.DB, user.id)) {
+    if (!b.code) throw new HttpError(401, "mfa_code_required", "Digite o código do aplicativo autenticador");
+    await checkSecondFactor(c.env.DB, c.env, user.id, b.code, nowMs);
+  }
+  await c.env.DB.batch([
+    ...(await purgeOrganizationStmts(c.env.DB, org.id, now)),
+    auditStmt(c.env.DB, { orgId: org.id, actorUserId: user.id, action: "org.deleted_by_owner", entity: "organization", entityId: org.id, details: { name: row.name }, now }),
+  ]);
+  return c.json({ ok: true });
+});
+
 scoped.get("/units", async (c) => {
   const org = c.get("org");
   const unitsAllowed = new Set<string>();

@@ -7,7 +7,7 @@ import { PLANS, type PlanDef } from "../config/plans";
 import { LogoMark } from "../components/LogoMark";
 import { BarberPole, Ico, type Tone } from "../components/Ico";
 import { ArrowRight, Brain, CalendarCheck, CalendarClock, Check, MessageCircle, Sparkles, Users } from "lucide-react";
-import { Button, Card, Logo } from "../components/ui";
+import { Notice, Button, Card, Logo } from "../components/ui";
 import { formatBRL } from "@naregua/shared";
 import { useAuth } from "../lib/auth";
 
@@ -38,6 +38,7 @@ export function Landing() {
       </header>
 
       <main className="mx-auto max-w-5xl space-y-16 px-4 pb-20 pt-8 sm:pt-14">
+        {new URLSearchParams(window.location.search).has("conta-excluida") && <Notice kind="ok">Sua conta e seus dados pessoais foram excluídos. Obrigado por ter usado o NaRégua.</Notice>}
         <section className="grid items-center gap-8 lg:grid-cols-[1.15fr_0.85fr]">
           <div className="rise space-y-5">
             <span className="chip !h-auto max-w-full !py-1.5"><Sparkles size={14} className="shrink-0 text-amber" />Agenda + WhatsApp + IA, sem mensalidade para começar</span>

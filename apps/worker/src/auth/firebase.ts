@@ -72,6 +72,7 @@ export async function verifyIdTokenWith(
     emailVerified: payload.email_verified === true,
     name: typeof payload.name === "string" ? payload.name : null,
     iat,
+    ...(typeof auth_time === "number" ? { authTime: auth_time } : {}),
   };
 }
 

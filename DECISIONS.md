@@ -141,3 +141,12 @@ O PWA podia continuar mostrando versão antiga depois de um deploy. Agora: `sw.j
 - **Aviso:** cores principal/secundária marcadas `est: true` foram estimadas das imagens (o destaque costuma ser o HEX legível).
 - Sobreposições neutras (`bg-white/10`, `border-white/10`, `divide-white/10`) agora seguem `--w`, para aparecerem nos temas claros; o herói do site (`.on-dark`) fica como estava.
 
+## ADR-040 — Sessão em cookie, 2FA, exclusão de conta, LGPD e cookies (2026-12-15)
+- **Sessão:** o ID token do Firebase é usado uma vez (`POST /api/auth/session`) e trocado por um cookie `__Host-nr_sid` HttpOnly + Secure + SameSite=Strict; o banco guarda só o SHA-256 (`auth_sessions`). Expira por inatividade (3 dias) e no máximo em 14 dias; cada aparelho pode ser encerrado; "sair de todos" revoga cookies e tokens. Escrita por cookie exige `Origin` do app (CSRF). O Firebase no navegador passa a usar persistência **em memória**: nenhum token fica guardado no aparelho. Bearer continua aceito para integrações/testes, **exceto** para contas com 2FA.
+- **2FA:** TOTP próprio (WebCrypto, RFC 6238), segredo cifrado com `MFA_SECRET` (ou `AI_KEY_SECRET`), 10 códigos de recuperação em hash, anti-reuso por `last_step`, bloqueio de 15 min após 5 erros, avisos ao titular. `/plataforma` exige 2FA ativa e provada na sessão — só quando há segredo configurado, para não trancar o administrador. Escolhido em vez da MFA do Firebase porque esta exige Identity Platform/plano pago.
+- **LGPD:** `GET /me/export`, `DELETE /me/account` (senha recente via `X-Reauth-Token` + 2FA), `DELETE /orgs/:id` pelo dono, revogação de marketing pelo portal, pedidos com protocolo e prazo de 15 dias (`privacy_requests`), registro de incidentes não apagável com aviso no app (`security_incidents`).
+- **Correção:** exclusão de barbearia com histórico falhava nos gatilhos append-only; gatilhos agora liberam DELETE só para organização marcada em `org_purges` na mesma transação.
+- **Front:** central `/conta`, banner de cookies (aceitar/recusar/personalizar com o mesmo peso; estatística sem cookies só após aceite), políticas de cookies e FAQ, mensagem única de erro de login, senha 8+ sem senhas comuns nem vazadas (HIBP k-anonimato), espera progressiva após erros.
+- **CI:** varredura de segredos no repositório e no bundle; `pnpm audit` (aviso); Dependabot; bookmark do D1 Time Travel antes de cada migração.
+- **Consequência:** depois do deploy, todos precisam entrar de novo uma vez (o login antigo ficava só no Firebase do navegador).
+

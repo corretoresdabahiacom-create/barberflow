@@ -3,6 +3,7 @@ import { normalizeEmail } from "@naregua/shared";
 import type { AppDeps, Env, TokenClaims } from "../env";
 import { HttpError, notFound } from "../lib/http";
 import { isoNow, newId } from "../lib/util";
+import { SESSION_COOKIE, assertSameOrigin, isUnsafe, loadSession, readCookie, type SessionRow } from "../lib/session";
 import type { MembershipCtx, OrgContext } from "./rbac";
 
 export interface UserRow {
@@ -17,6 +18,8 @@ export interface UserRow {
   /** Versão dos Termos/Privacidade aceita no cadastro (migração 0012). */
   terms_version?: string | null;
   terms_accepted_at?: string | null;
+  /** Conta excluída pelo próprio titular (migração 0013). */
+  deleted_at?: string | null;
 }
 
 export type AppEnv = {
@@ -25,6 +28,7 @@ export type AppEnv = {
     deps: AppDeps;
     user: UserRow;
     claims: TokenClaims;
+    session: SessionRow;
     org: OrgContext;
   };
 };
@@ -35,24 +39,10 @@ export const withDeps = (deps: AppDeps) =>
     await next();
   });
 
-export const requireAuth = createMiddleware<AppEnv>(async (c, next) => {
-  const header = c.req.header("authorization") ?? "";
-  const m = /^Bearer (.+)$/.exec(header);
-  if (!m) throw new HttpError(401, "unauthenticated", "Login necessário");
-
-  const deps = c.get("deps");
-  const claims = await deps.verifyToken(m[1] as string, c.env);
-  if (!claims) throw new HttpError(401, "invalid_token", "Sessão inválida ou expirada");
-
-  const db = c.env.DB;
-  const now = isoNow(deps.now());
+/** Cria ou atualiza o usuário local a partir das claims verificadas do Firebase. */
+export async function upsertUserFromClaims(db: D1Database, claims: TokenClaims, now: string): Promise<UserRow> {
   const emailNorm = normalizeEmail(claims.email);
-
-  let user = await db
-    .prepare("SELECT * FROM users WHERE firebase_uid = ?")
-    .bind(claims.uid)
-    .first<UserRow>();
-
+  let user = await db.prepare("SELECT * FROM users WHERE firebase_uid = ?").bind(claims.uid).first<UserRow>();
   if (!user) {
     await db
       .prepare(
@@ -74,12 +64,50 @@ export const requireAuth = createMiddleware<AppEnv>(async (c, next) => {
     user = await db.prepare("SELECT * FROM users WHERE id = ?").bind(user.id).first<UserRow>();
   }
   if (!user) throw new HttpError(500, "user_unavailable", "Falha ao carregar usuário");
+  return user;
+}
+
+export async function mfaEnabled(db: D1Database, userId: string): Promise<boolean> {
+  return !!(await db.prepare("SELECT 1 AS x FROM user_mfa WHERE user_id = ? AND enabled_at IS NOT NULL").bind(userId).first());
+}
+
+/**
+ * Autenticação de toda rota privada. Dois caminhos:
+ * 1) Cookie de sessão (o app web): HttpOnly, com prazo, revogável por aparelho, 2FA e checagem de origem (CSRF) em escrita.
+ * 2) `Authorization: Bearer <ID token do Firebase>` (integrações e testes): só para quem NÃO ativou a 2FA,
+ *    porque o token sozinho não prova o segundo fator.
+ */
+export const requireAuth = createMiddleware<AppEnv>(async (c, next) => {
+  const deps = c.get("deps");
+  const db = c.env.DB;
+  const nowMs = deps.now().getTime();
+  const m = /^Bearer (.+)$/.exec(c.req.header("authorization") ?? "");
+  const cookie = m ? null : readCookie(c.req.header("cookie"), SESSION_COOKIE);
+  let user: UserRow | null;
+
+  if (cookie) {
+    const s = await loadSession(db, cookie, nowMs);
+    if (!s) throw new HttpError(401, "session_expired", "Sua sessão expirou. Entre de novo.");
+    if (s.mfa_pending) throw new HttpError(401, "mfa_required", "Digite o código do aplicativo autenticador");
+    if (isUnsafe(c.req.method)) assertSameOrigin(c);
+    user = await db.prepare("SELECT * FROM users WHERE id = ?").bind(s.user_id).first<UserRow>();
+    if (!user || user.deleted_at) throw new HttpError(401, "session_expired", "Sua sessão expirou. Entre de novo.");
+    // "Sair de todos os aparelhos": sessões criadas antes do corte deixam de valer.
+    if (Math.floor(Date.parse(s.created_at) / 1000) < user.sessions_valid_after) throw new HttpError(401, "session_revoked", "Sessão revogada");
+    c.set("session", s);
+  } else {
+    if (!m) throw new HttpError(401, "unauthenticated", "Login necessário");
+    const claims = await deps.verifyToken(m[1] as string, c.env);
+    if (!claims) throw new HttpError(401, "invalid_token", "Sessão inválida ou expirada");
+    user = await upsertUserFromClaims(db, claims, isoNow(deps.now()));
+    if (user.status === "suspended") throw new HttpError(403, "account_suspended", "Conta suspensa");
+    // Revogação de sessões: tokens emitidos antes do corte são recusados.
+    if (claims.iat < user.sessions_valid_after) throw new HttpError(401, "session_revoked", "Sessão revogada");
+    if (await mfaEnabled(db, user.id)) throw new HttpError(401, "mfa_session_required", "Esta conta usa verificação em duas etapas: entre pelo app");
+    c.set("claims", claims);
+  }
 
   if (user.status === "suspended") throw new HttpError(403, "account_suspended", "Conta suspensa");
-  // Revogação de sessões: tokens emitidos antes do corte são recusados.
-  if (claims.iat < user.sessions_valid_after) throw new HttpError(401, "session_revoked", "Sessão revogada");
-
-  c.set("claims", claims);
   c.set("user", user);
   await next();
 });
