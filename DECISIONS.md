@@ -150,3 +150,9 @@ O PWA podia continuar mostrando versão antiga depois de um deploy. Agora: `sw.j
 - **CI:** varredura de segredos no repositório e no bundle; `pnpm audit` (aviso); Dependabot; bookmark do D1 Time Travel antes de cada migração.
 - **Consequência:** depois do deploy, todos precisam entrar de novo uma vez (o login antigo ficava só no Firebase do navegador).
 
+
+## ADR-041 — Cartão no padrão do app, nova marca com poste girando e imagem sem blob: (2026-12-15)
+- **Bug:** "Não foi possível gerar a imagem" e impressão do cartão quebraram com a CSP do ADR-040 (`img-src` sem `blob:`; o script da janela de impressão era inline). `svgToPng` agora carrega por `data:` URL e a impressão é chamada pelo app (`w.print()`). A CSP continua sem `blob:` e sem `unsafe-inline` em script; um teste em `security.test.ts` impede a volta.
+- **Marca:** `lib/brand.ts` é a fonte única (poste + pente e tesoura). Poste com listras animadas por SMIL (inline, `<img>` e ícone). `icon.svg`/`mark.svg` animados; PNGs do PWA são estáticos (o sistema não anima ícone instalado). Favicon da aba: 8 quadros trocados só com a aba visível e sem `prefers-reduced-motion`.
+- **Cartão:** mesma moldura do app (fundo do tema com brilho, painel arredondado com borda, poste, tile do logo, botão "Agende pelo celular", chips de serviços no verso), cores do tema público da barbearia com texto sempre legível.
+- Página pública `/k/:slug`: o logo sem imagem usava texto escuro sobre fundo escuro; agora usa a cor de destaque com texto de contraste e o poste animado ao lado.

@@ -5,7 +5,7 @@ import { APP_NAME, BILLING, OPERATOR } from "../config/app";
 import { LegalFooter } from "../components/LegalFooter";
 import { PLANS, type PlanDef } from "../config/plans";
 import { LogoMark } from "../components/LogoMark";
-import { BarberPole, Ico, type Tone } from "../components/Ico";
+import { Ico, type Tone } from "../components/Ico";
 import { ArrowRight, Brain, CalendarCheck, CalendarClock, Check, MessageCircle, Sparkles, Users } from "lucide-react";
 import { Notice, Button, Card, Logo } from "../components/ui";
 import { formatBRL } from "@naregua/shared";
@@ -55,8 +55,7 @@ export function Landing() {
           </div>
           <div className="land-glow flex items-center justify-center" aria-hidden="true">
             <div className="glass flex max-w-full items-center justify-center gap-4 !rounded-[28px] px-6 py-7 sm:gap-6 sm:px-10 sm:py-9">
-              <BarberPole height={190} />
-              <LogoMark size={150} />
+              <LogoMark size={280} className="h-auto max-w-full" />
             </div>
           </div>
         </section>

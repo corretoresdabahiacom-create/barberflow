@@ -1,5 +1,6 @@
 import QRCode from "qrcode";
 import { effectiveTheme, onColor, themeInfo, type CustomAppearance } from "@naregua/shared";
+import { poleSvg } from "./brand";
 
 /** Dados públicos do cartão da barbearia (GET /api/public/units/:slug/card). */
 export interface CardInfo {
@@ -14,12 +15,17 @@ const FONT = `font-family="Inter, -apple-system, 'SF Pro Display', 'Helvetica Ne
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const LOGO_OK = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
 
+const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+/** Mistura a→b (t de 0 a 1), como o tema do app faz para painéis e bordas. */
+const mixHex = (a: string, b: string, t: number) => { const x = rgb(a), y = rgb(b); return `#${x.map((v, i) => Math.round(v + (y[i]! - v) * t).toString(16).padStart(2, "0")).join("")}`; };
+
 /** Cores do cartão: as do visual público da barbearia (tema + personalização), sempre com texto legível. */
 export function cardPalette(theme?: string, custom?: CustomAppearance | null) {
   const t = themeInfo(effectiveTheme(theme ?? "premium-dark", custom));
   const c = custom ?? {};
   const bg = c.background ?? t.bg, fg = c.text ?? t.text, ac = c.button ?? c.primary ?? t.accent;
-  return { bg, fg, ac, onAc: onColor(ac), muted: c.text ? fg : t.text2, dark: t.dark };
+  const panel = c.cardBg ?? t.card;
+  return { bg, fg, ac, onAc: onColor(ac), muted: c.text ? fg : t.text2, dark: t.dark, panel, line: mixHex(panel, fg, 0.16), chip: mixHex(panel, fg, 0.08) };
 }
 
 function wrap(s: string, max: number, lines: number): string[] {
@@ -42,37 +48,47 @@ function qrPaths(text: string, x: number, y: number, box: number, color: string)
   return `<path d="${d}" fill="${color}"/>`;
 }
 
-const shortUrl = (u: string) => { const t = u.replace(/^https?:\/\//, ""); return t.length > 46 ? `${t.slice(0, 28)}…${t.slice(-17)}` : t; };
+const shortUrl = (u: string) => { const t = u.replace(/^https?:\/\//, ""); return t.length > 40 ? `${t.slice(0, 24)}…${t.slice(-14)}` : t; };
 
-/** Cartão da barbearia em SVG (90 × 50 mm): logo, nome, frase, QR Code e link. Gerado no aparelho; nada vai a servidor. */
+/** Moldura comum de frente e verso, no padrão do app: fundo do tema com brilho no canto, painel de vidro arredondado com borda e o poste de barbeiro à esquerda. */
+function frame(P: ReturnType<typeof cardPalette>, id: string): string {
+  return `<defs><radialGradient id="${id}g" cx="1" cy="0" r="0.9"><stop offset="0" stop-color="${P.ac}" stop-opacity=".22"/><stop offset="1" stop-color="${P.ac}" stop-opacity="0"/></radialGradient></defs>
+<rect width="${W}" height="${H}" fill="${P.bg}"/><rect width="${W}" height="${H}" fill="url(#${id}g)"/>
+<rect x="30" y="30" width="${W - 60}" height="${H - 60}" rx="40" fill="${P.panel}" stroke="${P.line}" stroke-width="2"/>
+${poleSvg({ id: `${id}p`, x: 74, y: 76, w: 58, h: H - 152, phase: 0.6 })}`;
+}
+
+/** Cartão da barbearia em SVG (90 × 50 mm): poste, logo, nome, frase, botão "Agende", QR Code e link. Gerado no aparelho; nada vai a servidor. */
 export function cardSvg(info: CardInfo, url: string): string {
   const P = cardPalette(info.theme, info.custom);
-  const nameLines = wrap(info.name, 17, 2);
-  const nameSize = nameLines.length > 1 || info.name.length > 15 ? 56 : 68;
-  const tag = wrap(info.tagline || "Corte, barba e estilo com hora marcada.", 34, 2);
-  const nameY = 262;
+  const long = info.name.length > 13;
+  const nameLines = wrap(info.name, long ? 17 : 13, 2);
+  const nameSize = long ? 50 : 62;
+  const tag = wrap(info.tagline || "Corte, barba e estilo com hora marcada.", 32, 2);
+  const X = 170, tileY = 76, nameY = 262;
   const logo = info.logo && LOGO_OK.test(info.logo)
-    ? `<rect x="64" y="56" width="130" height="130" rx="28" fill="#ffffff"/><image href="${info.logo}" x="72" y="64" width="114" height="114" preserveAspectRatio="xMidYMid meet"/>`
-    : `<circle cx="129" cy="121" r="65" fill="${P.ac}"/><text x="129" y="140" text-anchor="middle" font-size="50" font-weight="700" fill="${P.onAc}" ${FONT}>${esc(initials(info.name))}</text>`;
-  const qrX = W - 64 - 330, qrY = (H - 330) / 2 - 18;
+    ? `<rect x="${X}" y="${tileY}" width="116" height="116" rx="30" fill="#ffffff" stroke="${P.ac}" stroke-width="4"/><image href="${info.logo}" x="${X + 9}" y="${tileY + 9}" width="98" height="98" preserveAspectRatio="xMidYMid meet"/>`
+    : `<rect x="${X}" y="${tileY}" width="116" height="116" rx="30" fill="${P.ac}"/><text x="${X + 58}" y="${tileY + 76}" text-anchor="middle" font-size="46" font-weight="800" fill="${P.onAc}" ${FONT}>${esc(initials(info.name))}</text>`;
+  const nameEnd = nameY + (nameLines.length - 1) * (nameSize + 6);
+  const qr = 296, qrX = W - 78 - qr, qrY = 84;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
-<rect width="${W}" height="${H}" fill="${P.bg}"/>
-<rect width="16" height="${H}" fill="${P.ac}"/>
+${frame(P, "f")}
 ${logo}
-${nameLines.map((l, i) => `<text x="64" y="${nameY + i * (nameSize + 8)}" font-size="${nameSize}" font-weight="700" fill="${P.fg}" ${FONT}>${esc(l)}</text>`).join("")}
-${tag.map((l, i) => `<text x="64" y="${nameY + nameLines.length * (nameSize + 8) + 6 + i * 36}" font-size="27" fill="${P.muted}" ${FONT}>${esc(l)}</text>`).join("")}
-<rect x="64" y="${H - 84}" width="64" height="6" rx="3" fill="${P.ac}"/>
-<text x="64" y="${H - 42}" font-size="23" font-weight="600" fill="${P.fg}" ${FONT}>${esc(shortUrl(url))}</text>
-<rect x="${qrX}" y="${qrY}" width="330" height="330" rx="28" fill="#ffffff"/>
-${qrPaths(url, qrX + 20, qrY + 20, 290, "#14110f")}
-<text x="${qrX + 165}" y="${qrY + 330 + 46}" text-anchor="middle" font-size="26" font-weight="600" fill="${P.fg}" ${FONT}>Aponte a câmera e agende</text>
+${nameLines.map((l, i) => `<text x="${X}" y="${nameY + i * (nameSize + 6)}" font-size="${nameSize}" font-weight="800" fill="${P.fg}" ${FONT}>${esc(l)}</text>`).join("")}
+${tag.map((l, i) => `<text x="${X}" y="${nameEnd + 46 + i * 34}" font-size="26" fill="${P.muted}" ${FONT}>${esc(l)}</text>`).join("")}
+<rect x="${X}" y="${H - 168}" width="330" height="58" rx="29" fill="${P.ac}"/><text x="${X + 165}" y="${H - 129}" text-anchor="middle" font-size="25" font-weight="700" fill="${P.onAc}" ${FONT}>Agende pelo celular</text>
+<text x="${X}" y="${H - 66}" font-size="22" font-weight="600" fill="${P.muted}" ${FONT}>${esc(shortUrl(url))}</text>
+<rect x="${qrX}" y="${qrY}" width="${qr}" height="${qr}" rx="34" fill="#ffffff" stroke="${P.ac}" stroke-width="6"/>
+${qrPaths(url, qrX + 20, qrY + 20, qr - 40, "#14110f")}
+<text x="${qrX + qr / 2}" y="${qrY + qr + 50}" text-anchor="middle" font-size="25" font-weight="700" fill="${P.fg}" ${FONT}>Aponte a câmera</text>
+<text x="${qrX + qr / 2}" y="${qrY + qr + 84}" text-anchor="middle" font-size="25" fill="${P.muted}" ${FONT}>e agende seu horário</text>
 </svg>`;
 }
 
 
 const phoneFmt = (p?: string | null) => { const d = (p ?? "").replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, ""); return d.length === 11 ? `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}` : d.length === 10 ? `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}` : ""; };
 
-/** Verso do cartão (90 × 50 mm): serviços em destaque à esquerda; telefone, WhatsApp, Instagram, endereço e horário à direita. */
+/** Verso do cartão (90 × 50 mm): serviços em destaque à esquerda; telefone, WhatsApp, Instagram, endereço e horário à direita. Mesma moldura da frente. */
 export function cardBackSvg(info: CardInfo, url: string): string {
   const P = cardPalette(info.theme, info.custom);
   const rows: [string, string][] = [];
@@ -80,48 +96,54 @@ export function cardBackSvg(info: CardInfo, url: string): string {
   if (wa) rows.push(["WhatsApp", wa]);
   if (ph && ph !== wa) rows.push(["Telefone", ph]);
   if (info.instagram) rows.push(["Instagram", `@${info.instagram}`]);
-  if (info.address) rows.push(["Endereço", wrap(info.address, 30, 2).join("\n")]);
-  if (info.hoursNote) rows.push(["Horário", wrap(info.hoursNote, 30, 2).join("\n")]);
-  let y = 110;
+  if (info.address) rows.push(["Endereço", wrap(info.address, 28, 2).join("\n")]);
+  if (info.hoursNote) rows.push(["Horário", wrap(info.hoursNote, 28, 2).join("\n")]);
+  let y = 100;
   const right = rows.slice(0, 5).map(([k, v]) => {
     const lines = v.split("\n");
-    const out = `<text x="560" y="${y}" font-size="20" font-weight="700" letter-spacing="2" fill="${P.ac}" ${FONT}>${esc(k.toUpperCase())}</text>${lines.map((l, i) => `<text x="560" y="${y + 32 + i * 30}" font-size="26" fill="${P.fg}" ${FONT}>${esc(l)}</text>`).join("")}`;
-    y += 32 + lines.length * 30 + 24;
+    const out = `<text x="610" y="${y}" font-size="19" font-weight="800" letter-spacing="2" fill="${P.ac}" ${FONT}>${esc(k.toUpperCase())}</text>${lines.map((l, i) => `<text x="610" y="${y + 32 + i * 30}" font-size="26" fill="${P.fg}" ${FONT}>${esc(l)}</text>`).join("")}`;
+    y += 32 + lines.length * 30 + 22;
     return out;
   }).join("");
   const svcs = (info.services ?? []).slice(0, 5);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
-<rect width="${W}" height="${H}" fill="${P.bg}"/><rect width="16" height="${H}" fill="${P.ac}"/>
-<text x="64" y="110" font-size="20" font-weight="700" letter-spacing="2" fill="${P.ac}" ${FONT}>SERVIÇOS</text>
-${svcs.length ? svcs.map((s, i) => `<circle cx="72" cy="${166 + i * 56 - 8}" r="7" fill="${P.ac}"/><text x="94" y="${166 + i * 56}" font-size="32" font-weight="600" fill="${P.fg}" ${FONT}>${esc(wrap(s, 24, 1)[0] ?? "")}</text>`).join("") : `<text x="64" y="166" font-size="30" fill="${P.muted}" ${FONT}>Corte, barba e muito mais.</text>`}
-<line x1="520" y1="90" x2="520" y2="${H - 90}" stroke="${P.muted}" stroke-opacity=".35" stroke-width="2"/>
+${frame(P, "b")}
+<text x="170" y="100" font-size="19" font-weight="800" letter-spacing="2" fill="${P.ac}" ${FONT}>SERVIÇOS</text>
+${svcs.length ? svcs.map((s, i) => `<rect x="170" y="${122 + i * 64}" width="380" height="50" rx="25" fill="${P.chip}" stroke="${P.line}" stroke-width="1.5"/><circle cx="198" cy="${147 + i * 64}" r="8" fill="${P.ac}"/><text x="220" y="${157 + i * 64}" font-size="27" font-weight="600" fill="${P.fg}" ${FONT}>${esc(wrap(s, 21, 1)[0] ?? "")}</text>`).join("") : `<text x="170" y="170" font-size="30" fill="${P.muted}" ${FONT}>Corte, barba e muito mais.</text>`}
+<line x1="580" y1="96" x2="580" y2="${H - 96}" stroke="${P.line}" stroke-width="2"/>
 ${right}
-<text x="64" y="${H - 48}" font-size="22" font-weight="600" fill="${P.fg}" ${FONT}>${esc(shortUrl(url))}</text>
+<text x="170" y="${H - 66}" font-size="22" font-weight="600" fill="${P.muted}" ${FONT}>${esc(shortUrl(url))}</text>
 </svg>`;
 }
 
-/** Imprime frente e verso (90 × 50 mm, uma por página) pelo diálogo do navegador. */
+/** Imprime frente e verso (90 × 50 mm, uma por página) pelo diálogo do navegador. A página de impressão não tem script próprio (a política de segurança do app não permite): quem chama o diálogo é o app. */
 export async function printCard(front: Blob, back: Blob): Promise<void> {
   const toUrl = (b: Blob) => new Promise<string>((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => bad(new Error("Falha ao preparar a impressão.")); r.readAsDataURL(b); });
   const [a, b] = await Promise.all([toUrl(front), toUrl(back)]);
   const w = window.open("", "_blank");
   if (!w) throw new Error("O navegador bloqueou a janela de impressão. Permita pop-ups e tente de novo.");
-  w.document.write(`<!doctype html><title>Cartão — frente e verso</title><style>@page{size:90mm 50mm;margin:0}body{margin:0}img{display:block;width:90mm;height:50mm;page-break-after:always}@media screen{body{background:#eee;padding:16px}img{margin:0 auto 16px;box-shadow:0 2px 12px #0003}}</style><img src="${a}" alt="Frente"><img src="${b}" alt="Verso"><script>onload=()=>setTimeout(()=>print(),300)<\/script>`);
+  w.document.write(`<!doctype html><title>Cartão — frente e verso</title><style>@page{size:90mm 50mm;margin:0}body{margin:0}img{display:block;width:90mm;height:50mm;page-break-after:always}@media screen{body{background:#eee;padding:16px}img{margin:0 auto 16px;box-shadow:0 2px 12px #0003}}</style><img src="${a}" alt="Frente"><img src="${b}" alt="Verso">`);
   w.document.close();
+  await Promise.all(Array.from(w.document.images).map((im) => im.decode().catch(() => undefined)));
+  w.focus();
+  w.print();
 }
 
-/** Converte o SVG em PNG (no navegador) para compartilhar ou baixar. */
+/**
+ * Converte o SVG em PNG (no navegador) para compartilhar ou baixar.
+ * Carrega por data: URL e não por blob: — a política de segurança do app (CSP) só deixa `img-src 'self' data: https:`.
+ */
 export async function svgToPng(svg: string, w = W, h = H): Promise<Blob> {
-  const src = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
-  try {
-    const img = new Image();
-    await new Promise<void>((ok, bad) => { img.onload = () => ok(); img.onerror = () => bad(new Error("Não foi possível gerar a imagem.")); img.src = src; });
-    const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
-    cv.getContext("2d")!.drawImage(img, 0, 0, w, h);
-    const blob = await new Promise<Blob | null>((r) => cv.toBlob(r, "image/png"));
-    if (!blob) throw new Error("Não foi possível gerar a imagem.");
-    return blob;
-  } finally { URL.revokeObjectURL(src); }
+  const fail = () => new Error("Não foi possível gerar a imagem.");
+  const img = new Image();
+  await new Promise<void>((ok, bad) => { img.onload = () => ok(); img.onerror = () => bad(fail()); img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`; });
+  const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+  const ctx = cv.getContext("2d");
+  if (!ctx) throw fail();
+  ctx.drawImage(img, 0, 0, w, h);
+  const blob = await new Promise<Blob | null>((r) => cv.toBlob(r, "image/png"));
+  if (!blob) throw fail();
+  return blob;
 }
 
 const digits = (p?: string | null) => (p ?? "").replace(/\D/g, "");

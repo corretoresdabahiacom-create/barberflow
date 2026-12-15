@@ -5,9 +5,12 @@ import { App } from "./App";
 import { AuthProvider } from "./lib/auth";
 import "./styles.css";
 import { applyAppearance, isPublicPath } from "./lib/theme";
+import { startFaviconSpin } from "./lib/favicon";
 
 // abre já com o tema pessoal salvo neste aparelho (páginas públicas usam a identidade da barbearia)
 if (!isPublicPath(location.pathname)) applyAppearance(null);
+
+startFaviconSpin();
 
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
   // Atualização automática: ao voltar para o app (ou a cada 10 min) procura versão nova;

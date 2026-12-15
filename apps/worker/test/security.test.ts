@@ -6,6 +6,7 @@ import { HTML_CSP } from "../src/app";
 import { totpAt, verifyTotp, base32Encode } from "../src/lib/totp";
 import headersFile from "../../web/public/_headers?raw";
 import isolationDoc from "../../../docs/ISOLATION.md?raw";
+import cardImageSrc from "../../web/src/lib/cardImage.ts?raw";
 
 beforeEach(reset);
 
@@ -299,6 +300,20 @@ describe("cabeçalhos e configuração", () => {
   it("a CSP do Worker é a mesma do _headers dos arquivos estáticos", () => {
     const line = headersFile.split("\n").find((l) => l.includes("Content-Security-Policy:"))!;
     expect(line.split("Content-Security-Policy:")[1]!.trim()).toBe(HTML_CSP);
+  });
+
+  it("a CSP não libera blob:/inline em imagem e script; a imagem e a impressão do cartão não dependem disso", () => {
+    const img = HTML_CSP.split(";").map((d) => d.trim()).find((d) => d.startsWith("img-src"))!;
+    const script = HTML_CSP.split(";").map((d) => d.trim()).find((d) => d.startsWith("script-src"))!;
+    expect(img).not.toContain("blob:");
+    expect(script).not.toContain("unsafe-inline");
+    // svgToPng carrega a imagem por data: URL (blob: seria bloqueado pela CSP e quebrava "Compartilhar cartão")
+    const toPng = cardImageSrc.slice(cardImageSrc.indexOf("export async function svgToPng"));
+    expect(toPng.slice(0, toPng.indexOf("\n}\n"))).not.toContain("createObjectURL");
+    // a janela de impressão não pode ter <script> (a CSP herdada bloquearia); quem imprime é o app
+    const print = cardImageSrc.slice(cardImageSrc.indexOf("export async function printCard"), cardImageSrc.indexOf("export async function svgToPng"));
+    expect(print).not.toContain("<script");
+    expect(print).toContain("w.print()");
   });
 
   it("toda tabela do banco tem regra de acesso declarada (equivalente ao RLS no D1)", async () => {

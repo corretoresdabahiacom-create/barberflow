@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { CalendarPlus, Globe, MapPin, MessageCircle, Phone, Share2, UserPlus } from "lucide-react";
 import QRCode from "qrcode";
 import { Notice, Spinner } from "../components/ui";
+import { BarberPole } from "../components/Ico";
 import { api, errMsg } from "../lib/api";
 import { applyAppearance } from "../lib/theme";
 import { mapsLink, waLink } from "../lib/share";
@@ -56,8 +57,11 @@ export function CardPage() {
   const ini = info.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "•";
   return (
     <main className="mx-auto flex min-h-svh w-full max-w-md flex-col items-center px-6 pb-10 pt-12 text-center">
-      <div className="grid size-32 place-items-center overflow-hidden rounded-[2rem] border-4 border-[var(--a2)] bg-white shadow-xl">
-        {info.logo ? <img src={info.logo} alt={`Logo da ${info.name}`} className="size-full object-contain p-2" /> : <b className="text-4xl text-[#14110f]">{ini}</b>}
+      <div className="flex items-center justify-center gap-5">
+        <BarberPole height={128} />
+        <div className={`grid size-32 place-items-center overflow-hidden rounded-[2rem] border-4 border-[var(--a2)] shadow-xl ${info.logo ? "bg-white" : "bg-[var(--btn-a,var(--a2))]"}`}>
+          {info.logo ? <img src={info.logo} alt={`Logo da ${info.name}`} className="size-full object-contain p-2" /> : <b className="text-4xl text-ink">{ini}</b>}
+        </div>
       </div>
       <h1 className="mt-6 text-3xl font-bold uppercase tracking-wide [overflow-wrap:anywhere]">{info.name}</h1>
       <p className="mt-2 text-sm text-mute">{info.tagline || "Corte, barba e estilo com hora marcada."}</p>
