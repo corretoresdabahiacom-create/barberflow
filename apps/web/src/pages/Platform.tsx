@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { BackLogo } from "../components/BackLogo";
 import { Link, Navigate } from "react-router-dom";
 import { formatBRL } from "@naregua/shared";
 import { Button, Card, Field, Input, Logo, Notice, Select, Spinner, useAsync } from "../components/ui";
@@ -29,7 +30,7 @@ export function Platform() {
   if (!ok) return <main className="mx-auto max-w-xl p-6"><Notice kind="error">Área indisponível para esta conta.</Notice></main>;
   return (
     <main className="mx-auto max-w-5xl space-y-4 px-4 py-6">
-      <Link to="/"><Logo /></Link>
+      <BackLogo />
       <h1 className="text-2xl font-bold">Painel do desenvolvedor</h1>
       <div role="tablist" className="flex gap-2 overflow-x-auto pb-1">
         {TABS.map(([id, label]) => <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`pill shrink-0 ${tab === id ? "pill-on" : ""}`}>{label}</button>)}

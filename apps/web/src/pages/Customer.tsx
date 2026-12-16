@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { BackLogo } from "../components/BackLogo";
 import { Link, Navigate } from "react-router-dom";
 import { CalendarClock, CalendarDays, CalendarPlus, History, Home, LogOut, MapPin, MessageCircle, MessagesSquare, Navigation, RefreshCw, Scissors, Sparkles, Store, User, XCircle, ShieldCheck } from "lucide-react";
 import { formatBRL } from "@naregua/shared";
@@ -112,7 +113,7 @@ export function CustomerPortal() {
 function Frame({ children }: { children: React.ReactNode }) {
   return (
     <main className="mx-auto max-w-xl space-y-4 px-4 pb-28 pt-[max(1.25rem,env(safe-area-inset-top))]">
-      <header><Link to="/"><Logo /></Link></header>
+      <header><BackLogo /></header>
       {children}
     </main>
   );

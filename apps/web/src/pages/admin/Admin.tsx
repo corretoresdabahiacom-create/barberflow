@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { NavLink, Navigate, Route, Routes, Link, useLocation, useSearchParams } from "react-router-dom";
-import { BackButton } from "../../components/BackButton";
+import { BackLogo } from "../../components/BackLogo";
 import { LogOut, Menu, User, ShieldCheck } from "lucide-react";
 import { formatBRL } from "@naregua/shared";
 import { PayBox } from "../../components/PayBox";
@@ -158,7 +158,7 @@ function Panel({ orgs }: { orgs: [string, string][] }) {
   return (
     <div className="min-h-screen lg:pl-64">
       <aside className="side only-desktop fixed inset-y-0 left-0 z-20 flex w-64 flex-col gap-3 overflow-y-auto border-r border-white/10 bg-black/25 p-3 backdrop-blur-xl">
-        <Link to="/" className="px-2 pt-1"><Logo /></Link>
+        <BackLogo fallback="/app/inicio" className="px-2 pt-1" />
         <div className="glass !rounded-2xl px-3 py-2"><div className="text-[0.65rem] uppercase tracking-widest text-mute">Barbearia</div>{orgPicker}</div>
         <nav aria-label="Seções" className="flex-1 space-y-3">
           {groups.map(([g, items]) => (
@@ -172,12 +172,11 @@ function Panel({ orgs }: { orgs: [string, string][] }) {
 
       <div className="mx-auto max-w-5xl px-4 pb-28 pt-[max(1rem,env(safe-area-inset-top))] lg:pb-10">
         <header className="only-mobile mb-3 flex items-center justify-between gap-2">
-          <Link to="/"><Logo /></Link>
+          <BackLogo fallback="/app/inicio" />
           <div className="min-w-0 max-w-[55%]">{orgPicker}</div>
         </header>
         {!auth.me?.user.emailVerified && <div className="mb-3"><Notice kind="warn">Seu e-mail ainda não foi confirmado. <button className="underline" onClick={() => auth.reloadUser()}>Já confirmei</button></Notice></div>}
         {err && <Notice kind="error">{err}</Notice>}
-        {seg && seg !== "inicio" && <div className="-mt-1 mb-1"><BackButton fallback="/app/inicio" className="-ml-2" /></div>}
         {blocked ? <Navigate to="/app/inicio" replace /> : !ctx ? <Spinner /> : (
           <AdminContext.Provider value={ctx}>
           <AiSetupGate key={orgId}>

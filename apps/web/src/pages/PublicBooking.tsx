@@ -1,4 +1,5 @@
 import { applyAppearance, type Appearance } from "../lib/theme";
+import { BackLogo } from "../components/BackLogo";
 import { LegalFooter } from "../components/LegalFooter";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
@@ -209,7 +210,7 @@ export function Shell({ children, title, subtitle }: { children: React.ReactNode
   return (
     <main className="mx-auto max-w-xl space-y-5 overflow-x-clip px-4 pb-32 pt-[max(1.25rem,env(safe-area-inset-top))]">
       <header className="space-y-1">
-        <Link to="/"><Logo /></Link>
+        <BackLogo />
         {title && <h1 className="text-2xl font-bold">{title}</h1>}
         {subtitle && <p className="text-sm text-mute">{subtitle}</p>}
       </header>

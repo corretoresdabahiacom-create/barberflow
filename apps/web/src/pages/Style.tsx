@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { BackLogo } from "../components/BackLogo";
 import { Link, useParams } from "react-router-dom";
 import { Button, Card, Logo, Notice, Spinner, useAsync } from "../components/ui";
 import { api } from "../lib/api";
@@ -106,7 +107,7 @@ export function StyleAdvisor() {
   return (
     <div className="sky min-h-screen px-4 pb-16 pt-6">
       <div className="mx-auto max-w-xl space-y-4">
-        <Link to={`/b/${slug}`}><Logo /></Link>
+        <BackLogo fallback={`/b/${slug}`} />
         <h1 className="text-2xl font-bold">Monte seu visual</h1>
         <p className="text-sm text-mute">Tire uma selfie e receba sugestões de corte, barba e roupa para a ocasião.</p>
         {error && <Notice kind="error">{error}</Notice>}

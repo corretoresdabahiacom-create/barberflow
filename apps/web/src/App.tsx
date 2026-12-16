@@ -2,7 +2,6 @@ import { StyleAdvisor } from "./pages/Style";
 import { Discover } from "./pages/Discover";
 import { Unsubscribe } from "./pages/Unsubscribe";
 import { Navigate, Route, Routes, useSearchParams } from "react-router-dom";
-import { BackBar } from "./components/BackButton";
 import { Spinner } from "./components/ui";
 import { homePath, isStaff, useAuth } from "./lib/auth";
 import { InstallBanner } from "./components/InstallBanner";
@@ -31,7 +30,6 @@ function Root() {
 export function App() {
   return (
     <>
-      <BackBar />
       <Routes>
         <Route path="/" element={hostedSlug() ? <Site hosted /> : <Root />} />
         <Route path="/entrar" element={<Login />} />
