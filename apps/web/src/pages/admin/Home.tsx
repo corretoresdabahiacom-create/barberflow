@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarPlus, Receipt, Share2, Users } from "lucide-react";
+import { CalendarPlus, Camera, Receipt, Share2, Users } from "lucide-react";
 import { formatBRL } from "@naregua/shared";
 import { ShareSheet } from "../../components/ShareSheet";
 import { Button, Notice, Spinner } from "../../components/ui";
@@ -85,6 +85,14 @@ export function Home() {
   const firstName = (auth.me?.user.name ?? auth.user?.displayName ?? "").split(" ")[0] || "por aqui";
 
   const share = () => setShareOpen(true);
+  // Atalhos conforme o perfil: dono e gerência veem tudo; o barbeiro só o que pode usar (agenda própria e estúdio).
+  const shortcuts = [
+    { label: "Agenda", to: "/app/agenda", icon: CalendarPlus, tone: "tile-amber", ok: true },
+    { label: "Comandas", to: "/app/comandas", icon: Receipt, tone: "tile-green", ok: can("agenda.read") },
+    { label: "Clientes", to: "/app/clientes", icon: Users, tone: "tile-blue", ok: can("customer.read") },
+    { label: "Compartilhar", to: "", icon: Share2, tone: "tile-violet", ok: can("org.manage") },
+    { label: "Estúdio", to: "/app/estudio", icon: Camera, tone: "tile-violet", ok: can("studio.use") },
+  ].filter((x) => x.ok).slice(0, 4);
 
   if (!unit) return <Notice>Nenhuma unidade disponível para este perfil.</Notice>;
   return (
@@ -119,8 +127,8 @@ export function Home() {
                 </div>
                 {!next && <Link to="/app/agenda" className="chip">Agenda</Link>}
               </div>
-              <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-                <div className="glass-sm px-2 py-2.5"><p className="text-[0.65rem] text-mute">Previsto</p><p className="mt-0.5 text-sm font-bold text-cream">{formatBRL(expected)}</p></div>
+              <div className={`mt-3 grid gap-2 text-center ${can("agenda.read") ? "grid-cols-3" : "grid-cols-2"}`}>
+                {can("agenda.read") && <div className="glass-sm px-2 py-2.5"><p className="text-[0.65rem] text-mute">Previsto</p><p className="mt-0.5 text-sm font-bold text-cream">{formatBRL(expected)}</p></div>}
                 <div className="glass-sm px-2 py-2.5"><p className="text-[0.65rem] text-mute">Concluídos</p><p className="mt-0.5 text-sm font-bold text-cream">{doneToday}</p></div>
                 <div className="glass-sm px-2 py-2.5"><p className="text-[0.65rem] text-mute">Em 7 dias</p><p className="mt-0.5 text-sm font-bold text-cream">{live.length}</p></div>
               </div>
@@ -129,14 +137,13 @@ export function Home() {
         </div>
       </section>
 
-      <nav className="grid grid-cols-4 gap-2" aria-label="Atalhos">
-        <Link to="/app/agenda" className="glass-sm qa"><span className="tile tile-amber size-10"><CalendarPlus size={20} /></span>Agenda</Link>
-        <Link to="/app/comandas" className="glass-sm qa"><span className="tile tile-green size-10"><Receipt size={20} /></span>Comandas</Link>
-        <Link to="/app/clientes" className="glass-sm qa"><span className="tile tile-blue size-10"><Users size={20} /></span>Clientes</Link>
-        <button type="button" onClick={share} className="glass-sm qa"><span className="tile tile-violet size-10"><Share2 size={20} /></span>Compartilhar</button>
+      <nav className={`grid gap-2 ${shortcuts.length >= 4 ? "grid-cols-4" : shortcuts.length === 3 ? "grid-cols-3" : "grid-cols-2"}`} aria-label="Atalhos">
+        {shortcuts.map((x) => x.to
+          ? <Link key={x.label} to={x.to} className="glass-sm qa"><span className={`tile ${x.tone} size-10`}><x.icon size={20} /></span>{x.label}</Link>
+          : <button key={x.label} type="button" onClick={share} className="glass-sm qa"><span className={`tile ${x.tone} size-10`}><x.icon size={20} /></span>{x.label}</button>)}
       </nav>
 
-      {show("setup") && (loadingSetup ? null : !allDone) && (
+      {can("org.manage") && show("setup") && (loadingSetup ? null : !allDone) && (
         <section className="glass space-y-3 p-4">
           <div className="flex items-center justify-between"><h2 className="text-xs font-semibold text-mute">Primeiros passos</h2><span className="text-xs text-mute">{doneCount} de {steps.length}</span></div>
           <div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-[var(--a1)] to-[var(--a3)] transition-all" style={{ width: `${(doneCount / Math.max(1, steps.length)) * 100}%` }} /></div>
@@ -186,7 +193,7 @@ export function Home() {
         <Link to="/app/servicos" className="glass block p-4"><p className="text-xs font-semibold text-mute">Serviços</p><p className="mt-1 text-4xl font-extralight">{svcCount ?? "–"}</p><p className="text-xs text-mute">no cardápio</p></Link>
       </div>}
 
-      {show("link") && <section className="glass space-y-3 p-4">
+      {can("org.manage") && show("link") && <section className="glass space-y-3 p-4">
         <h2 className="text-xs font-semibold text-mute">Seu link de agendamento</h2>
         <p className="break-all rounded-2xl bg-white/5 px-3 py-2.5 text-sm text-cream">{link}</p>
         <div className="flex gap-2">

@@ -11,6 +11,11 @@ export interface Membership {
   id: string; organizationId: string; organizationName: string; unitId: string | null; unitName: string | null;
   unitSlug: string | null; role: "owner" | "unit_admin" | "manager" | "barber"; permissions: string[];
 }
+/** Equipe de uma barbearia (dono, gerente, barbeiro…), inclusive com a conta suspensa: vai para o painel. Quem não tem vínculo é cliente. */
+export const isStaff = (me: { memberships: unknown[]; suspendedOrganizations?: unknown[] } | null | undefined): boolean => !!me && (me.memberships.length > 0 || (me.suspendedOrganizations?.length ?? 0) > 0);
+/** Primeira tela de cada perfil ao abrir o app: equipe → Início do painel; cliente → "Meus horários". */
+export const homePath = (me: Parameters<typeof isStaff>[0]): string => (isStaff(me) ? "/app/inicio" : "/c");
+
 export interface Me {
   user: { id: string; email: string | null; emailVerified: boolean; name: string | null; termsVersion?: string | null; termsAcceptedAt?: string | null };
   memberships: Membership[];

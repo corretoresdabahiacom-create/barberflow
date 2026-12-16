@@ -6,7 +6,7 @@ import { iconSvg } from "./brand";
  */
 export function startFaviconSpin(): void {
   if (typeof document === "undefined" || typeof matchMedia !== "function" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const frames = Array.from({ length: 8 }, (_, i) => `data:image/svg+xml,${encodeURIComponent(iconSvg({ phase: (i / 8) * 4, rx: 96, scale: 0.92 }))}`);
+  const frames = Array.from({ length: 8 }, (_, i) => `data:image/svg+xml,${encodeURIComponent(iconSvg({ phase: (i / 8) * 4, rx: 96, scale: 0.94 }))}`);
   let i = 0, timer: number | undefined;
   const show = () => {
     const old = document.querySelector<HTMLLinkElement>('link[rel="icon"]');

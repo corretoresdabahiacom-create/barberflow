@@ -47,7 +47,7 @@ export function Badge({ status }: { status: string }) {
 export function Logo({ size = "md" }: { size?: "md" | "lg" }) {
   return (
     <span className="inline-flex items-center gap-2">
-      <LogoMark size={size === "lg" ? 84 : 38} />
+      <LogoMark size={size === "lg" ? 96 : 52} />
       <span className={`font-bold tracking-tight ${size === "lg" ? "text-4xl" : "text-xl"}`}>
         Na<span className="text-amber">Régua</span>
       </span>

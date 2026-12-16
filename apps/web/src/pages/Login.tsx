@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { Button, Card, Field, Input, Notice, useAsync } from "../components/ui";
-import { authErrorMessage, useAuth } from "../lib/auth";
+import { authErrorMessage, isStaff, useAuth } from "../lib/auth";
 import { api } from "../lib/api";
 import { passwordLeaked, passwordProblem, PASSWORD_MIN } from "../lib/password";
 import { LEGAL_VERSION } from "../content/legal";
@@ -24,7 +24,7 @@ export function Login() {
   const [waitUntil, setWaitUntil] = useState(0);
   const [tick, setTick] = useState(Date.now());
   const { busy, error, setError, run } = useAsync();
-  const next = params.get("next") || (params.get("novo") ? "/app" : "/c");
+  const next = params.get("next") || (params.get("novo") ? "/app?novo=1" : "/c");
 
   useEffect(() => {
     if (waitUntil <= Date.now()) return;
@@ -45,7 +45,7 @@ export function Login() {
       </Shell>
     );
   }
-  if (auth.user && auth.ready) return <Navigate to={auth.me && auth.me.memberships.length > 0 ? "/app" : next} replace />;
+  if (auth.user && auth.ready) return <Navigate to={isStaff(auth.me) ? "/app/inicio" : next} replace />;
   if (!auth.configured) {
     return <Shell title="Entrar"><Notice kind="warn">Login indisponível: a configuração do Firebase ainda não foi feita neste ambiente (variáveis VITE_FIREBASE_*). Veja docs/INFRASTRUCTURE.md.</Notice></Shell>;
   }

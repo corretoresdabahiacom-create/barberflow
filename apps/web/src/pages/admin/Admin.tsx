@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { NavLink, Navigate, Route, Routes, Link, useLocation } from "react-router-dom";
+import { NavLink, Navigate, Route, Routes, Link, useLocation, useSearchParams } from "react-router-dom";
+import { BackButton } from "../../components/BackButton";
 import { LogOut, Menu, User, ShieldCheck } from "lucide-react";
 import { formatBRL } from "@naregua/shared";
 import { PayBox } from "../../components/PayBox";
@@ -46,8 +47,14 @@ export function AdminApp() {
   if (!auth.me) return <div className="p-6"><Spinner /></div>;
   const orgs = [...new Map(auth.me.memberships.map((m) => [m.organizationId, m.organizationName])).entries()];
   if (orgs.length === 0 && (auth.me.suspendedOrganizations?.length ?? 0) > 0) return <SuspendedAccount />;
-  if (orgs.length === 0) return <Onboarding />;
+  // Quem não tem barbearia é cliente: só cria uma pelo caminho "Criar minha barbearia" (?novo=1).
+  if (orgs.length === 0) return <Entry />;
   return <Panel orgs={orgs} />;
+}
+
+function Entry() {
+  const [sp] = useSearchParams();
+  return sp.get("novo") ? <Onboarding /> : <Navigate to="/c" replace />;
 }
 
 /** Conta suspensa (atraso > 2 dias ou suspensão pelo suporte): mostra como regularizar. Nada foi apagado. */
@@ -140,6 +147,10 @@ function Panel({ orgs }: { orgs: [string, string][] }) {
   const more = flat.filter((i) => !main.includes(i.to));
   const moreOn = more.some((i) => loc.pathname.startsWith(`/app/${i.to}`));
 
+  // Perfil restrito (ex.: barbeiro): telas administrativas não abrem nem pelo endereço digitado.
+  const seg = loc.pathname.split("/")[2];
+  const blocked = !!perms && NAV.some(([, items]) => items.some((i) => i.to === seg && !visible(i.perm)));
+
   const orgPicker = orgs.length > 1
     ? <select aria-label="Organização" className="min-h-10 w-full rounded-xl border border-white/10 bg-white/10 px-2 text-sm" value={orgId} onChange={(e) => { setOrgId(e.target.value); safeSet(e.target.value); }}>{orgs.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select>
     : <span className="block truncate text-sm font-semibold">{orgName}</span>;
@@ -166,7 +177,8 @@ function Panel({ orgs }: { orgs: [string, string][] }) {
         </header>
         {!auth.me?.user.emailVerified && <div className="mb-3"><Notice kind="warn">Seu e-mail ainda não foi confirmado. <button className="underline" onClick={() => auth.reloadUser()}>Já confirmei</button></Notice></div>}
         {err && <Notice kind="error">{err}</Notice>}
-        {!ctx ? <Spinner /> : (
+        {seg && seg !== "inicio" && <div className="-mt-1 mb-1"><BackButton fallback="/app/inicio" className="-ml-2" /></div>}
+        {blocked ? <Navigate to="/app/inicio" replace /> : !ctx ? <Spinner /> : (
           <AdminContext.Provider value={ctx}>
           <AiSetupGate key={orgId}>
           <Routes>

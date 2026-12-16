@@ -47,15 +47,18 @@ export interface MarkOpts {
   /** Lâminas da tesoura. */
   ink?: string;
   phase?: number; animate?: boolean;
+  /** Sombra suave sob o poste e a tesoura, como no desenho de referência. */
+  shadow?: boolean;
 }
 
 /** Pente + tesoura (o desenho da marca anterior, agora com lâminas escuras e contorno branco) ao lado do poste. */
 export function markInner(o: MarkOpts): string {
   const ink = o.ink ?? "#1d2733", line = "#ffffff";
   const teeth = [86, 117, 148, 179, 210, 241, 272, 303, 334, 365, 396].map((x) => `<rect x="${x}" y="246" width="17" height="92" rx="7"/>`).join("");
-  return `${poleSvg({ id: `${o.id}p`, x: 30, y: 30, w: 176, h: 560, phase: o.phase, animate: o.animate })}
-<defs><linearGradient id="${o.id}g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${o.a1}"/><stop offset="1" stop-color="${o.a2}"/></linearGradient></defs>
-<g transform="translate(174 35)">
+  const sh = o.shadow ? ` filter="url(#${o.id}f)"` : "";
+  return `<defs><linearGradient id="${o.id}g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${o.a1}"/><stop offset="1" stop-color="${o.a2}"/></linearGradient>${o.shadow ? `<filter id="${o.id}f" x="-20%" y="-10%" width="140%" height="130%"><feDropShadow dx="0" dy="14" stdDeviation="13" flood-color="#0f172a" flood-opacity=".28"/></filter>` : ""}</defs>
+<g${sh}>${poleSvg({ id: `${o.id}p`, x: 30, y: 30, w: 176, h: 560, phase: o.phase, animate: o.animate })}</g>
+<g transform="translate(174 35)"${sh}>
 <g transform="rotate(-14 256 270)"><rect x="70" y="196" width="372" height="56" rx="16" fill="url(#${o.id}g)"/><g fill="url(#${o.id}g)">${teeth}</g></g>
 <g stroke="${line}" stroke-width="9" stroke-linejoin="round" paint-order="stroke" fill="${ink}"><polygon points="364.7,85.4 359.3,82.6 198.9,364.2 229.1,379.8"/><polygon points="147.3,85.4 152.7,82.6 313.1,364.2 282.9,379.8"/></g>
 <g fill="none" stroke-linecap="round">
@@ -66,18 +69,20 @@ export function markInner(o: MarkOpts): string {
 <circle cx="256" cy="290" r="17" fill="${o.a2}" stroke="${line}" stroke-width="6"/><circle cx="256" cy="290" r="6" fill="${ink}"/></g>`;
 }
 
-const GREEN = ["#8be3b7", "#19b978"] as const;
+/** Verde da marca (o do desenho de referência): igual em qualquer tema. */
+export const BRAND_GREEN = ["#58a578", "#2e7a4f"] as const;
+const GREEN = BRAND_GREEN;
 
-/** Ícone quadrado do app (192/512 px, favicon): fundo escuro arredondado com a marca centralizada. `scale` menor deixa a margem de segurança do ícone "maskable". */
+/** Ícone quadrado do app (192/512 px, favicon): fundo claro arredondado com a marca grande e sombra suave, como no desenho de referência. `scale` menor deixa a margem de segurança do ícone "maskable". */
 export function iconSvg(o: { phase?: number; animate?: boolean; rx?: number; scale?: number; id?: string } = {}): string {
-  const s = (o.scale ?? 0.8) * (512 / MARK_W), id = o.id ?? "nr";
+  const s = (o.scale ?? 0.84) * (512 / MARK_W), id = o.id ?? "nr";
   const tx = (512 - MARK_W * s) / 2, ty = (512 - MARK_H * s) / 2;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="NaRégua"><defs><radialGradient id="${id}b" cx=".5" cy=".3" r=".85"><stop offset="0" stop-color="#232b27"/><stop offset="1" stop-color="#090b0a"/></radialGradient></defs>
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="NaRégua"><defs><linearGradient id="${id}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e8eef0"/></linearGradient></defs>
 <rect width="512" height="512" rx="${o.rx ?? 112}" fill="url(#${id}b)"/>
-<g transform="translate(${f(tx)} ${f(ty)}) scale(${f(s)})">${markInner({ id, a1: GREEN[0], a2: GREEN[1], phase: o.phase, animate: o.animate })}</g></svg>`;
+<g transform="translate(${f(tx)} ${f(ty)}) scale(${f(s)})">${markInner({ id, a1: GREEN[0], a2: GREEN[1], phase: o.phase, animate: o.animate, shadow: true })}</g></svg>`;
 }
 
 /** Logo sem fundo (arquivo mark.svg). */
 export function markSvg(o: { phase?: number; animate?: boolean } = {}): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${MARK_VIEWBOX}" role="img" aria-label="NaRégua">${markInner({ id: "nr", a1: GREEN[0], a2: GREEN[1], ...o })}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${MARK_VIEWBOX}" role="img" aria-label="NaRégua">${markInner({ id: "nr", a1: GREEN[0], a2: GREEN[1], shadow: true, ...o })}</svg>`;
 }
