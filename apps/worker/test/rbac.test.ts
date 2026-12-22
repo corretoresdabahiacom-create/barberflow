@@ -25,6 +25,17 @@ describe("permissões por papel (RBAC)", () => {
     expect((await adminBook(S, tue(10), {}, b.token)).status).toBe(403); // criar agendamento exige agenda.write
   });
 
+  it("cliente (conta sem vínculo com a barbearia) não acessa nada do painel", async () => {
+    const uid = uniq("cli-");
+    const token = await signToken({ uid, email: `${uid}@teste.local` });
+    expect((await api("GET", "/api/me", { token })).body.memberships).toEqual([]);
+    const o = `/api/orgs/${S.orgId}`;
+    for (const p of ["", "/units", "/members", "/customers", "/services", "/professionals", `/appointments?${range()}`, `/reports/summary?${range()}`, "/audit"]) {
+      expect([403, 404], p).toContain((await api("GET", `${o}${p}`, { token })).status);
+    }
+    expect([403, 404]).toContain((await adminBook(S, tue(10), {}, token)).status);
+  });
+
   it("barbeiro vê e opera somente a própria agenda", async () => {
     const b = await addStaff(S, "barber");
     const o = `/api/orgs/${S.orgId}`;

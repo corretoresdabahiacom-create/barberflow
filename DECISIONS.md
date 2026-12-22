@@ -163,3 +163,4 @@ O PWA podia continuar mostrando versão antiga depois de um deploy. Agora: `sw.j
 - **Cliente:** só site pronto, cartão, apresentação e a área `/c` (horários, marcação, mensagens).
 - **Voltar:** não há botão próprio; a logomarca + nome do app no cabeçalho (`BackLogo`) voltam à tela anterior (`history.state.idx`) e, sem tela anterior, vão para o início do painel (ou `/` fora dele).
 - **Ícone:** fundo claro arredondado com poste + pente verde + tesoura escura e sombra suave; PNGs do PWA regenerados (o ícone instalado continua estático) e service worker v5 para atualizar os ícones em cache.
+- **Correção (2026-12-22):** logo após o login a sessão ficava aberta antes do perfil carregar, e o redirecionamento mandava o dono para `/c` (tela de cliente). `Login` agora espera o perfil (`me`) antes de decidir. Teste novo em `rbac.test.ts`: conta sem vínculo (cliente) não acessa rotas do painel (403/404).

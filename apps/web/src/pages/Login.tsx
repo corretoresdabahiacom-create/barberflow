@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
-import { Button, Card, Field, Input, Notice, useAsync } from "../components/ui";
+import { Button, Card, Field, Input, Notice, Spinner, useAsync } from "../components/ui";
 import { authErrorMessage, isStaff, useAuth } from "../lib/auth";
 import { api } from "../lib/api";
 import { passwordLeaked, passwordProblem, PASSWORD_MIN } from "../lib/password";
@@ -45,6 +45,8 @@ export function Login() {
       </Shell>
     );
   }
+  // Sessão aberta mas perfil ainda carregando: espera (senão o dono cairia na tela de cliente).
+  if (auth.user && !auth.me) return <Shell title="Entrando…"><Spinner /></Shell>;
   if (auth.user && auth.ready) return <Navigate to={isStaff(auth.me) ? "/app/inicio" : next} replace />;
   if (!auth.configured) {
     return <Shell title="Entrar"><Notice kind="warn">Login indisponível: a configuração do Firebase ainda não foi feita neste ambiente (variáveis VITE_FIREBASE_*). Veja docs/INFRASTRUCTURE.md.</Notice></Shell>;
