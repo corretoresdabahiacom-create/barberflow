@@ -185,6 +185,6 @@ Ataques automatizados contra uma cópia local da API (banco de teste; nunca cont
 
 ## ADR-045 — Segunda tranca no banco e convite com prazo (2026-12-24)
 Os ataques de convite, papel, outra barbearia/unidade, pagamento e horário já eram barrados nas rotas. A migração 0014 repete no banco o que só existia no código: convite só para o mesmo e-mail verificado, vínculo de cliente só com e-mail verificado, soma dos pagamentos ≤ total. (Virar dono, horário duplicado e mistura de barbearias já eram barrados por CHECK, chave primária e chaves estrangeiras compostas.)
-- **Convite de equipe vence em 30 dias** (antes valia para sempre, inclusive para e-mail digitado errado); convidar de novo renova. Reativar um convite suspenso volta a "convite", não a vínculo sem pessoa.
+- **Convite de equipe vence em 1 ano** (365 dias, prazo definido pelo dono; antes valia para sempre, inclusive para e-mail digitado errado); convidar de novo renova. Reativar um convite suspenso volta a "convite", não a vínculo sem pessoa.
 - Teste percorre TODAS as rotas públicas automaticamente; rota pública nova já nasce vigiada.
 - CSRF e injeção (SQL/HTML) ficaram como estavam: já têm duas camadas cada (SameSite=Strict + origem; parâmetros + regra estática no CI; escape + CSP).

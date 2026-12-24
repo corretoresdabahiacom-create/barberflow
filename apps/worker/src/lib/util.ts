@@ -35,5 +35,5 @@ export function b64urlToBytes(s: string): Uint8Array {
   return out;
 }
 
-/** Convite de equipe vale 30 dias: endereço digitado errado não dá acesso para sempre. */
-export const inviteCutoff = (nowIso: string): string => isoNow(new Date(Date.parse(nowIso) - 30 * 24 * 3600_000));
+/** Convite de equipe vale 1 ano: endereço digitado errado não dá acesso para sempre. */
+export const inviteCutoff = (nowIso: string): string => isoNow(new Date(Date.parse(nowIso) - 365 * 24 * 3600_000));

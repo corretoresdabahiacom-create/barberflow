@@ -69,7 +69,7 @@ export function Team() {
     <div className="space-y-4">
       {error && <Notice kind="error">{error}</Notice>}
       <Card className="space-y-2"><h2 className="font-semibold">Convidar pessoa</h2>
-        <Field label="E-mail" hint="Ela assume o acesso ao entrar com este e-mail já verificado. O convite vale 30 dias."><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+        <Field label="E-mail" hint="Ela assume o acesso ao entrar com este e-mail já verificado. O convite vale 1 ano."><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
         <div className="grid gap-2 sm:grid-cols-2">
           <Field label="Papel"><Select value={role} onChange={(e) => setRole(e.target.value)}><option value="barber">Barbeiro</option><option value="manager">Gerente</option><option value="unit_admin">Admin da unidade</option></Select></Field>
           <Field label="Unidade"><Select value={unitId} onChange={(e) => setUnitId(e.target.value)}>{units.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</Select></Field>
