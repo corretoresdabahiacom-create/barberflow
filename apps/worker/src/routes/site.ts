@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { isPureImage } from "../lib/image";
 import { z } from "zod";
 import type { AppEnv } from "../auth/middleware";
 import { requirePerm } from "../auth/rbac";
@@ -9,18 +10,6 @@ import { isoNow, newId } from "../lib/util";
 
 export const siteRoutes = new Hono<AppEnv>();
 export const MAX_GALLERY = 8;
-
-const MAGIC: Record<string, number[]> = { "image/jpeg": [0xff, 0xd8, 0xff], "image/png": [0x89, 0x50, 0x4e, 0x47], "image/webp": [0x52, 0x49, 0x46, 0x46] };
-/** Confere se os primeiros bytes batem com o tipo declarado (upload seguro: não confiamos só no que o navegador diz). */
-function magicOk(mime: string, b64: string): boolean {
-  try {
-    const head = atob(b64.slice(0, 16).padEnd(16, "="));
-    const need = MAGIC[mime];
-    if (!need) return false;
-    if (!need.every((v, i) => head.charCodeAt(i) === v)) return false;
-    return mime !== "image/webp" || atob(b64.slice(0, 24)).slice(8, 12) === "WEBP";
-  } catch { return false; }
-}
 
 async function loadSite(c: { env: AppEnv["Bindings"] }, orgId: string) {
   return c.env.DB.prepare("SELECT slug, status, draft, published, published_at, updated_at FROM org_sites WHERE organization_id = ?").bind(orgId)
@@ -131,7 +120,7 @@ siteRoutes.post("/site/images", async (c) => {
     kind: z.enum(["banner", "gallery"]), mime: z.enum(["image/jpeg", "image/png", "image/webp"]),
     data: z.string().max(180000).regex(/^[A-Za-z0-9+/]+=*$/),
   }).strict());
-  if (!magicOk(b.mime, b.data)) throw new HttpError(400, "invalid_image", "O arquivo não é uma imagem válida");
+  if (!isPureImage(b.mime, b.data)) throw new HttpError(400, "invalid_image", "O arquivo não é uma imagem válida");
   const now = isoNow(c.get("deps").now());
   const id = newId();
   if (b.kind === "gallery") {

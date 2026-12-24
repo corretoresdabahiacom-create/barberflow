@@ -9,6 +9,7 @@ import { b64urlToBytes } from "../lib/util";
 
 const JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
 const CLOCK_SKEW_SEC = 60;
+const MAX_LIFETIME_SEC = 2 * 3600;
 
 type GetKey = (kid: string) => Promise<JsonWebKey | null>;
 
@@ -25,7 +26,7 @@ export async function verifyIdTokenWith(
   if (segs.length !== 3) return null;
   const [h, p, s] = segs as [string, string, string];
 
-  let header: { alg?: string; kid?: string };
+  let header: { alg?: string; kid?: string; crit?: unknown };
   let payload: Record<string, unknown>;
   try {
     header = JSON.parse(dec(h));
@@ -33,7 +34,7 @@ export async function verifyIdTokenWith(
   } catch {
     return null;
   }
-  if (header.alg !== "RS256" || typeof header.kid !== "string") return null;
+  if (header.alg !== "RS256" || typeof header.kid !== "string" || header.crit !== undefined) return null;
 
   const jwk = await getKey(header.kid);
   if (!jwk) return null;
@@ -63,6 +64,7 @@ export async function verifyIdTokenWith(
   if (aud !== projectId) return null;
   if (typeof exp !== "number" || exp <= nowSec) return null;
   if (typeof iat !== "number" || iat > nowSec + CLOCK_SKEW_SEC) return null;
+  if (exp - iat > MAX_LIFETIME_SEC) return null; // o Firebase emite por 1 hora
   if (typeof auth_time === "number" && auth_time > nowSec + CLOCK_SKEW_SEC) return null;
   if (typeof sub !== "string" || sub.length === 0 || sub.length > 128) return null;
 

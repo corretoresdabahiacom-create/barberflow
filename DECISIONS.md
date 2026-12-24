@@ -170,3 +170,15 @@ Ataques automatizados contra uma cópia local da API (banco de teste; nunca cont
 - **Invadido e corrigido:** (1) SSRF no endereço do provedor de IA: `localhost.`/`x.internal.` (ponto final), DNS curinga (`nip.io`, `sslip.io`, `localtest.me`, `lvh.me`…) e `*.workers.dev`/`*.pages.dev` passavam em `validateBaseUrl`; (2) `next` do login aceitava endereço de fora (redirecionamento aberto).
 - **Resistiu:** forja de JWT (alg none, adulterado, expirado, aud/iss, chave falsa), tomada de convite/cadastro com e-mail não verificado, escalada de papel, IDs reais entre barbearias, XSS/JSON-LD, SQLi, abuso do agendamento público (corrida de horário, serviço de outra barbearia, valores gigantes), pagamento acima do total (série e paralelo), CSRF por cookie com origens parecidas, CORS, endpoint de push, descadastro forjado, imagem disfarçada, vazamento em páginas públicas, chat entre clientes.
 - **Risco aceito/aberto:** o painel da plataforma só exige 2FA se `MFA_SECRET` existir no servidor (para não trancar o administrador); limite de tentativas é por instância do Worker (não global); DNS rebinding não é detectável sem resolver DNS (a Cloudflare bloqueia rede privada).
+
+## ADR-044 — Segunda rodada do teste de invasão (2026-12-24)
+`pentest2.test.ts` ataca sequências, corridas e estados velhos. 11 dos 15 primeiros ataques entraram; corrigidos na raiz:
+- **Sequestro de cadastro pelo telefone (grave):** quem se cadastrasse antes com o número de outra pessoa passava a ver/cancelar os horários dela. `findOrCreateCustomer` só junta a um cadastro com conta/e-mail se o e-mail coincidir (público) ou o primeiro nome coincidir (equipe). Custo: pode surgir um segundo cadastro quando o cliente agenda sem login e sem o e-mail que já usou. Resíduo: sem SMS (pago) não há prova de posse do telefone.
+- **Limite de agendamentos:** não existia no app do cliente e era furado por pedidos simultâneos na página pública; agora (3 futuros / 5 por dia) é conferido dentro da própria gravação.
+- **Ações concorrentes no agendamento:** remarcar + cancelar prendia horário fantasma; falta contava em dobro. O histórico virou trava (primeiro comando do lote; falha desfaz tudo → 409 `state_changed`).
+- **2FA:** códigos simultâneos furavam o limite de 5; a tentativa é reservada antes de conferir.
+- **Imagens:** estrutura inteira conferida (`lib/image.ts`), no site e na logomarca (a logomarca não tinha verificação).
+- **Marketing:** agendamento sem login não desfaz a recusa já registrada.
+- **JWT:** recusa `crit` e validade acima de 2 h (reforço; exigiria assinatura do Google).
+- **Correção do ADR-043:** o teste de injeção nas páginas `/s` e `/k` não montava a página (sem `ASSETS`), logo não provava nada; refeito com a página montada, e o escape resistiu. A 2FA da plataforma também usa `AI_KEY_SECRET` quando não há `MFA_SECRET`; só fica desligada sem os dois.
+- **Prova dos testes:** cada defesa foi desligada de propósito e a suíte acusou.

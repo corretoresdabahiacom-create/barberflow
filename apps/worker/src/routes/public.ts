@@ -3,7 +3,7 @@ import { z } from "zod";
 import { normalizeEmail, normalizePhone } from "@naregua/shared";
 import type { AppEnv } from "../auth/middleware";
 import { computeSlotStarts, loadDayContext } from "../domain/availability";
-import { cancelAppointment, createAppointment, resolveBooking, type AppointmentRow, type UnitRow } from "../domain/booking";
+import { assertBookingLimit, cancelAppointment, createAppointment, resolveBooking, type AppointmentRow, type UnitRow } from "../domain/booking";
 import { consentStmts, findOrCreateCustomer } from "../domain/customers";
 import { HttpError, notFound, parseBody, parseQuery, rateLimit } from "../lib/http";
 import { isValidDateStr } from "../lib/time";
@@ -178,31 +178,26 @@ publicRoutes.post("/units/:slug/appointments", async (c) => {
   const unit = await loadPublicUnit(c.env.DB, slug.data);
   const orgId = unit.organization_id;
 
-  // Limites por telefone dentro da organização (anti-spam e anti-sabotagem de agenda).
-  const lim = await c.env.DB.prepare(
-    `SELECT
-        SUM(CASE WHEN a.status IN ('pending','confirmed') AND a.starts_at > ? THEN 1 ELSE 0 END) AS upcoming,
-        SUM(CASE WHEN a.source = 'public' AND a.created_at > ? THEN 1 ELSE 0 END) AS recent
-       FROM appointments a JOIN customers cu ON cu.organization_id = a.organization_id AND cu.id = a.customer_id
-      WHERE a.organization_id = ? AND cu.phone_norm = ?`,
-  )
-    .bind(toIso(nowMs), toIso(nowMs - 24 * 3600_000), orgId, phoneNorm)
-    .first<{ upcoming: number | null; recent: number | null }>();
-  if ((lim?.upcoming ?? 0) >= 3 || (lim?.recent ?? 0) >= 5) {
-    throw new HttpError(429, "booking_limit", "Limite de agendamentos para este telefone. Fale com a barbearia.");
-  }
+  // Limites por telefone dentro da organização (anti-spam e anti-sabotagem de agenda); createAppointment repete a conta ao gravar.
+  const limit = { phoneNorm };
+  await assertBookingLimit(c.env.DB, orgId, limit, nowMs);
 
   const nowIso = toIso(nowMs);
-  const customer = await findOrCreateCustomer(c.env.DB, orgId, { name: body.customer.name, phone: body.customer.phone, email: emailNorm }, nowIso);
+  const customer = await findOrCreateCustomer(c.env.DB, orgId, { name: body.customer.name, phone: body.customer.phone, email: emailNorm }, nowIso, "public");
   if (body.marketingConsent) {
-    await c.env.DB.batch(consentStmts(c.env.DB, orgId, customer.id, { email: !!emailNorm, whatsapp: true }, true, "public_booking", nowIso));
+    // Sem login, o consentimento só vale para quem nunca se manifestou: um terceiro não desfaz a recusa de ninguém.
+    const { results: said } = await c.env.DB.prepare("SELECT DISTINCT channel FROM customer_consents WHERE organization_id = ? AND customer_id = ? AND purpose = 'marketing'")
+      .bind(orgId, customer.id).all<{ channel: string }>();
+    const fresh = (ch: string) => !said.some((r) => r.channel === ch);
+    const stmts = consentStmts(c.env.DB, orgId, customer.id, { email: customer.sameEmail && fresh("email"), whatsapp: fresh("whatsapp") }, true, "public_booking", nowIso);
+    if (stmts.length) await c.env.DB.batch(stmts);
   }
 
   const token = randomToken(24);
   const appt = await createAppointment({
     db: c.env.DB, unit, professionalId: body.professionalId, customerId: customer.id, serviceIds: body.serviceIds,
     startsAtMs: startMs, source: "public", actorUserId: null, actorKind: "customer",
-    cancelTokenHash: await sha256Hex(token), nowMs, ip,
+    cancelTokenHash: await sha256Hex(token), nowMs, ip, limit,
   });
   c.header("Cache-Control", "no-store");
   return c.json({ appointment: appt, cancelToken: token, cancelWindowMin: unit.cancel_window_min }, 201);

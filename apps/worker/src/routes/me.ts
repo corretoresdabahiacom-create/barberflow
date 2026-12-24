@@ -3,9 +3,9 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { normalizeEmail, normalizePhone, ROLE_PERMISSIONS, type Role } from "@naregua/shared";
 import { requireAuth, type AppEnv } from "../auth/middleware";
-import { cancelAppointment, createAppointment, getAppointment, rescheduleAppointment, type UnitRow } from "../domain/booking";
+import { assertBookingLimit, cancelAppointment, createAppointment, getAppointment, rescheduleAppointment, type UnitRow } from "../domain/booking";
 import { audit, auditStmt } from "../lib/audit";
-import { HttpError, notFound, parseBody } from "../lib/http";
+import { HttpError, notFound, parseBody, rateLimit } from "../lib/http";
 import { appearanceOf, assertLegible, customSchema, themeSchema } from "../lib/appearance";
 import { isoNow, newId } from "../lib/util";
 import { meExtraRoutes } from "./meExtra";
@@ -248,6 +248,7 @@ meRoutes.post("/units/:slug/appointments", async (c) => {
   const orgId = unit.organization_id;
   const nowMs = c.get("deps").now().getTime();
   const now = isoNow(new Date(nowMs));
+  rateLimit(`book-me:${user.id}`, 20, 10 * 60_000, nowMs);
 
   let customerId = (
     await c.env.DB.prepare(
@@ -286,9 +287,12 @@ meRoutes.post("/units/:slug/appointments", async (c) => {
     .bind(newId(), user.id, orgId, customerId, now, now)
     .run();
 
+  // Mesmo limite da página pública, contado pelo cadastro do próprio cliente (quem está logado não enche a agenda).
+  const limit = { customerId };
+  await assertBookingLimit(c.env.DB, orgId, limit, nowMs);
   const appt = await createAppointment({
     db: c.env.DB, unit, professionalId: body.professionalId, customerId, serviceIds: body.serviceIds, startsAtMs: ms,
-    source: "portal", actorUserId: user.id, actorKind: "customer", nowMs,
+    source: "portal", actorUserId: user.id, actorKind: "customer", nowMs, limit,
   });
   return c.json({ appointment: appt }, 201);
 });

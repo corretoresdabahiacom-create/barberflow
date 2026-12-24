@@ -127,7 +127,45 @@ function mapConflict(e: unknown): never {
   if (msg.includes("UNIQUE constraint failed: appointment_slots")) {
     throw new HttpError(409, "slot_taken", "Esse horário acabou de ser ocupado. Escolha outro.");
   }
+  if (msg.includes("NOT NULL constraint failed: appointment_history.created_at")) {
+    throw new HttpError(409, "state_changed", "Este agendamento acabou de mudar. Atualize a tela.");
+  }
+  if (msg.includes("NOT NULL constraint failed: appointments.created_at")) throw bookingLimit();
   throw e;
+}
+
+/**
+ * Histórico + trava: só grava se o agendamento ainda estiver como foi lido. Se outra ação chegou antes, `created_at` fica nulo,
+ * o banco recusa (NOT NULL) e o lote inteiro é desfeito. Deve ser o PRIMEIRO comando do lote.
+ */
+function guardedHistoryStmt(db: D1Database, appt: AppointmentRow, action: string, actorUserId: string | null, actorKind: "staff" | "customer", details: object | null, now: string): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO appointment_history (id, organization_id, appointment_id, action, actor_user_id, actor_kind, details, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, (SELECT ? FROM appointments WHERE organization_id = ? AND id = ? AND status = ? AND starts_at = ?))`,
+    )
+    .bind(newId(), appt.organization_id, appt.id, action, actorUserId, actorKind, details ? JSON.stringify(details) : null, now, appt.organization_id, appt.id, appt.status, appt.starts_at);
+}
+
+// ---- Limite de agendamentos feitos pelo próprio cliente (com ou sem login) ----
+export type BookingLimit = { phoneNorm: string } | { customerId: string };
+const MAX_UPCOMING = 3;
+const MAX_PER_DAY = 5;
+const bookingLimit = () => new HttpError(429, "booking_limit", "Limite de agendamentos atingido. Fale com a barbearia.");
+/** Condição SQL "ainda pode agendar" (usada na checagem prévia e, de novo, dentro da gravação, para valer também em pedidos simultâneos). */
+function limitCond(orgId: string, l: BookingLimit, nowMs: number): { sql: string; binds: string[] } {
+  const [col, val] = "phoneNorm" in l ? ["cu.phone_norm", l.phoneNorm] : ["cu.id", l.customerId];
+  const base = `FROM appointments a JOIN customers cu ON cu.organization_id = a.organization_id AND cu.id = a.customer_id WHERE a.organization_id = ? AND ${col} = ?`;
+  return {
+    sql: `(SELECT COUNT(*) ${base} AND a.status IN ('pending','confirmed') AND a.starts_at > ?) < ${MAX_UPCOMING}
+      AND (SELECT COUNT(*) ${base} AND a.source IN ('public','portal') AND a.created_at > ?) < ${MAX_PER_DAY}`,
+    binds: [orgId, val, toIso(nowMs), orgId, val, toIso(nowMs - 24 * 3600_000)],
+  };
+}
+export async function assertBookingLimit(db: D1Database, orgId: string, l: BookingLimit, nowMs: number): Promise<void> {
+  const q = limitCond(orgId, l, nowMs);
+  const r = await db.prepare(`SELECT (${q.sql}) AS ok`).bind(...q.binds).first<{ ok: number }>();
+  if (!r?.ok) throw bookingLimit();
 }
 
 async function assertBookable(
@@ -179,6 +217,8 @@ export interface CreateParams {
   forceStatus?: "pending" | "confirmed";
   nowMs: number;
   ip?: string | null;
+  /** Limite de agendamentos do cliente, conferido na própria gravação. */
+  limit?: BookingLimit;
 }
 
 export async function createAppointment(p: CreateParams) {
@@ -196,16 +236,17 @@ export async function createAppointment(p: CreateParams) {
   const status = p.forceStatus ?? (p.source === "admin" || unit.auto_confirm === 1 ? "confirmed" : "pending");
   const staff = await staffToNotify(db, orgId, unit.id, p.professionalId);
 
+  const lim = p.limit ? limitCond(orgId, p.limit, p.nowMs) : null;
   const stmts: D1PreparedStatement[] = [
     db
       .prepare(
         `INSERT INTO appointments (id, organization_id, unit_id, professional_id, customer_id, starts_at, ends_at, status, source,
            total_cents, duration_min, notes, cancel_token_hash, created_by_user_id, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${lim ? `CASE WHEN ${lim.sql} THEN ? END` : "?"}, ?)`,
       )
       .bind(
         id, orgId, unit.id, p.professionalId, p.customerId, startsAt, endsAt, status, p.source,
-        r.totalCents, r.durationMin, p.notes ?? null, p.cancelTokenHash ?? null, p.actorUserId, now, now,
+        r.totalCents, r.durationMin, p.notes ?? null, p.cancelTokenHash ?? null, p.actorUserId, ...(lim?.binds ?? []), now, now,
       ),
     ...r.services.map((s) =>
       db
@@ -276,6 +317,7 @@ export async function cancelAppointment(p: {
   const now = isoNow(new Date(p.nowMs));
   const staff = await staffToNotify(db, appt.organization_id, appt.unit_id, appt.professional_id);
   await db.batch([
+    guardedHistoryStmt(db, appt, "cancelled", p.actorUserId, p.by, { reason: p.reason ?? null }, now),
     db
       .prepare(
         `UPDATE appointments SET status = 'cancelled', cancelled_by = ?, cancelled_by_user_id = ?, cancel_reason = ?, cancelled_at = ?, updated_at = ?
@@ -283,12 +325,6 @@ export async function cancelAppointment(p: {
       )
       .bind(p.by, p.actorUserId, p.reason ?? null, now, now, appt.organization_id, appt.id),
     db.prepare("DELETE FROM appointment_slots WHERE organization_id = ? AND appointment_id = ?").bind(appt.organization_id, appt.id),
-    db
-      .prepare(
-        `INSERT INTO appointment_history (id, organization_id, appointment_id, action, actor_user_id, actor_kind, details, created_at)
-         VALUES (?, ?, ?, 'cancelled', ?, ?, ?, ?)`,
-      )
-      .bind(newId(), appt.organization_id, appt.id, p.actorUserId, p.by === "staff" ? "staff" : "customer", JSON.stringify({ reason: p.reason ?? null }), now),
     auditStmt(db, {
       orgId: appt.organization_id, actorUserId: p.actorUserId, action: "appointment.cancelled", entity: "appointment",
       entityId: appt.id, details: { by: p.by, reason: p.reason ?? null }, ip: p.ip, now,
@@ -298,7 +334,7 @@ export async function cancelAppointment(p: {
           notifyStmt(db, { userId: u, orgId: appt.organization_id, kind: "appointment.cancelled", title: "Agendamento cancelado pelo cliente", body: appt.starts_at, now }),
         )
       : []),
-  ]);
+  ]).catch(mapConflict);
 }
 
 export async function rescheduleAppointment(p: {
@@ -342,17 +378,12 @@ export async function rescheduleAppointment(p: {
   const endsAt = toIso(p.newStartMs + appt.duration_min * 60_000);
   try {
     await db.batch([
+      guardedHistoryStmt(db, appt, "rescheduled", p.actorUserId, p.by, { from: appt.starts_at, to: startsAt }, now),
       db.prepare("DELETE FROM appointment_slots WHERE organization_id = ? AND appointment_id = ?").bind(orgId, appt.id),
       ...slotInsertStmts(db, orgId, professionalId, appt.id, p.newStartMs, occupied),
       db
         .prepare("UPDATE appointments SET starts_at = ?, ends_at = ?, professional_id = ?, updated_at = ? WHERE organization_id = ? AND id = ?")
         .bind(startsAt, endsAt, professionalId, now, orgId, appt.id),
-      db
-        .prepare(
-          `INSERT INTO appointment_history (id, organization_id, appointment_id, action, actor_user_id, actor_kind, details, created_at)
-           VALUES (?, ?, ?, 'rescheduled', ?, ?, ?, ?)`,
-        )
-        .bind(newId(), orgId, appt.id, p.actorUserId, p.by === "staff" ? "staff" : "customer", JSON.stringify({ from: appt.starts_at, to: startsAt }), now),
       auditStmt(db, {
         orgId, actorUserId: p.actorUserId, action: "appointment.rescheduled", entity: "appointment", entityId: appt.id,
         details: { from: appt.starts_at, to: startsAt }, ip: p.ip, now,
@@ -388,15 +419,10 @@ export async function transitionAppointment(p: {
   const next = p.action === "confirm" ? "confirmed" : p.action === "complete" ? "completed" : "no_show";
   const now = isoNow(new Date(p.nowMs));
   const stmts: D1PreparedStatement[] = [
+    guardedHistoryStmt(db, appt, next, p.actorUserId, "staff", null, now),
     db
       .prepare("UPDATE appointments SET status = ?, updated_at = ? WHERE organization_id = ? AND id = ? AND status = ?")
       .bind(next, now, appt.organization_id, appt.id, appt.status),
-    db
-      .prepare(
-        `INSERT INTO appointment_history (id, organization_id, appointment_id, action, actor_user_id, actor_kind, details, created_at)
-         VALUES (?, ?, ?, ?, ?, 'staff', NULL, ?)`,
-      )
-      .bind(newId(), appt.organization_id, appt.id, next, p.actorUserId, now),
     auditStmt(db, {
       orgId: appt.organization_id, actorUserId: p.actorUserId, action: `appointment.${next}`, entity: "appointment",
       entityId: appt.id, ip: p.ip, now,
@@ -439,6 +465,6 @@ export async function transitionAppointment(p: {
         .bind(now, appt.organization_id, appt.customer_id),
     );
   }
-  await db.batch(stmts);
+  await db.batch(stmts).catch(mapConflict);
   return next;
 }

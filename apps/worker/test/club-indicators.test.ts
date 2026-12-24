@@ -22,7 +22,7 @@ describe("personalização (branding) e serviço em alta", () => {
   it("logo: aceita imagem pequena, preserva ao salvar sem logo, recusa formato inválido e remove com null", async () => {
     const S = await createShop("logo");
     const o = `/api/orgs/${S.orgId}`;
-    const logo = "data:image/png;base64,iVBORw0KGgo=";
+    const logo = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
     expect((await api("PUT", `${o}/branding`, { token: S.ownerToken, body: { accent: "amber", logo } })).status).toBe(200);
     expect((await api("PUT", `${o}/branding`, { token: S.ownerToken, body: { accent: "rose" } })).status).toBe(200);
     expect((await api("GET", `/api/public/units/${S.slug}`)).body.branding.logo).toBe(logo);

@@ -137,7 +137,7 @@ agendaRoutes.post("/appointments", async (c) => {
     customerId = b.customerId;
   } else {
     requirePerm(org, "customer.write", b.unitId);
-    customerId = (await findOrCreateCustomer(c.env.DB, org.id, b.customer!, toIso(nowMs))).id;
+    customerId = (await findOrCreateCustomer(c.env.DB, org.id, b.customer!, toIso(nowMs), "staff")).id;
   }
 
   const appt = await createAppointment({

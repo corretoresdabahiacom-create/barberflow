@@ -4,6 +4,7 @@ import type { AppEnv } from "../auth/middleware";
 import { requirePerm } from "../auth/rbac";
 import { auditStmt } from "../lib/audit";
 import { parseBody } from "../lib/http";
+import { isPureImage } from "../lib/image";
 import { isoNow } from "../lib/util";
 import { appearanceOf, assertLegible, customSchema, themeSchema } from "../lib/appearance";
 
@@ -28,7 +29,8 @@ brandingRoutes.put("/branding", async (c) => {
   const b = await parseBody(c, z.object({
     accent: z.enum(ACCENTS).optional(),
     tagline: z.string().trim().max(80).nullable().optional(),
-    logo: z.string().max(60000).regex(LOGO_RE, "logo inválida (use PNG, JPEG ou WebP)").nullable().optional(),
+    logo: z.string().max(60000).regex(LOGO_RE, "logo inválida (use PNG, JPEG ou WebP)")
+      .refine((v) => isPureImage(v.slice(5, v.indexOf(";")), v.slice(v.indexOf(",") + 1)), "logo inválida (o arquivo não é uma imagem)").nullable().optional(),
     theme: themeSchema.optional(),
     custom: customSchema.nullable().optional(),
   }).strict());

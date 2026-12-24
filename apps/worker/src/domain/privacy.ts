@@ -57,6 +57,14 @@ export async function checkSecondFactor(db: D1Database, env: Env, userId: string
   if (!row || (!row.enabled_at && !opts.pendingOk)) throw new HttpError(409, "mfa_not_enabled", "A verificação em duas etapas não está ativa");
   const now = isoNow(new Date(nowMs));
   if (row.locked_until && Date.parse(row.locked_until) > nowMs) throw new HttpError(429, "mfa_locked", "Muitos códigos errados. Aguarde 15 minutos.");
+  // Reserva a tentativa ANTES de conferir o código, num único UPDATE: pedidos simultâneos não ganham tentativas extras.
+  const lockIso = isoNow(new Date(nowMs + LOCK_MS));
+  const att = await db.prepare(
+    `UPDATE user_mfa SET failed_count = CASE WHEN failed_count >= ?1 THEN 1 ELSE failed_count + 1 END,
+            locked_until = CASE WHEN failed_count + 1 = ?1 THEN ?2 END, updated_at = ?3
+      WHERE user_id = ?4 AND (locked_until IS NULL OR locked_until <= ?3) RETURNING failed_count AS n`,
+  ).bind(MAX_FAILS, lockIso, now, userId).first<{ n: number }>();
+  if (!att) throw new HttpError(429, "mfa_locked", "Muitos códigos errados. Aguarde 15 minutos.");
   const code = codeRaw.trim().toUpperCase().replace(/\s/g, "");
   let used: "totp" | "recovery" | null = null;
   if (/^\d{6}$/.test(code)) {
@@ -76,11 +84,7 @@ export async function checkSecondFactor(db: D1Database, env: Env, userId: string
     }
   }
   if (used) return used;
-  const fails = row.failed_count + 1;
-  const lock = fails >= MAX_FAILS;
-  await db.prepare("UPDATE user_mfa SET failed_count = ?, locked_until = ?, updated_at = ? WHERE user_id = ?")
-    .bind(lock ? 0 : fails, lock ? isoNow(new Date(nowMs + LOCK_MS)) : null, now, userId).run();
-  if (lock) {
+  if (att.n >= MAX_FAILS) {
     await db.batch([
       auditStmt(db, { orgId: null, actorUserId: userId, action: "mfa.locked", entity: "user", entityId: userId, now }),
       notifyStmt(db, { userId, orgId: null, kind: "security", title: "Códigos errados na verificação em duas etapas", body: "Houve 5 tentativas erradas seguidas e a verificação foi bloqueada por 15 minutos. Se não foi você, troque a senha e encerre as sessões em Privacidade e segurança.", now }),
