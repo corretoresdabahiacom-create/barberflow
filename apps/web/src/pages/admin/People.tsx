@@ -69,7 +69,7 @@ export function Team() {
     <div className="space-y-4">
       {error && <Notice kind="error">{error}</Notice>}
       <Card className="space-y-2"><h2 className="font-semibold">Convidar pessoa</h2>
-        <Field label="E-mail" hint="Ela assume o acesso ao entrar com este e-mail já verificado."><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+        <Field label="E-mail" hint="Ela assume o acesso ao entrar com este e-mail já verificado. O convite vale 30 dias."><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
         <div className="grid gap-2 sm:grid-cols-2">
           <Field label="Papel"><Select value={role} onChange={(e) => setRole(e.target.value)}><option value="barber">Barbeiro</option><option value="manager">Gerente</option><option value="unit_admin">Admin da unidade</option></Select></Field>
           <Field label="Unidade"><Select value={unitId} onChange={(e) => setUnitId(e.target.value)}>{units.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</Select></Field>
@@ -79,7 +79,7 @@ export function Team() {
       </Card>
       {list === null ? <Spinner /> : list.map((m) => (
         <Card key={m.id} className="flex items-center justify-between gap-2">
-          <div><div className="font-medium">{m.display_name ?? m.email ?? m.invited_email}</div><div className="text-sm text-mute">{ROLE_PT[m.role]} · {m.unit_name ?? "toda a organização"} · {m.status === "invited" ? "convite pendente" : m.status === "suspended" ? "suspenso" : "ativo"}</div></div>
+          <div><div className="font-medium">{m.display_name ?? m.email ?? m.invited_email}</div><div className="text-sm text-mute">{ROLE_PT[m.role]} · {m.unit_name ?? "toda a organização"} · {m.status === "invited" ? "convite pendente" : m.status === "expired" ? "convite vencido (convide de novo)" : m.status === "suspended" ? "suspenso" : "ativo"}</div></div>
           {m.role !== "owner" && <div className="flex gap-2">
             <Button variant="ghost" disabled={busy} onClick={() => run(async () => { await api(orgPath(orgId, `/members/${m.id}`), { method: "PATCH", auth: true, body: { status: m.status === "suspended" ? "active" : "suspended" } }); await load(); })}>{m.status === "suspended" ? "Reativar" : "Suspender"}</Button>
             <Button variant="danger" disabled={busy} onClick={() => confirm("Remover esta pessoa?") && run(async () => { await api(orgPath(orgId, `/members/${m.id}`), { method: "DELETE", auth: true }); await load(); })}>Remover</Button>

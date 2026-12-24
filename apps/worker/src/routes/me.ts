@@ -7,7 +7,7 @@ import { assertBookingLimit, cancelAppointment, createAppointment, getAppointmen
 import { audit, auditStmt } from "../lib/audit";
 import { HttpError, notFound, parseBody, rateLimit } from "../lib/http";
 import { appearanceOf, assertLegible, customSchema, themeSchema } from "../lib/appearance";
-import { isoNow, newId } from "../lib/util";
+import { inviteCutoff, isoNow, newId } from "../lib/util";
 import { meExtraRoutes } from "./meExtra";
 import { loadPublicUnit } from "./public";
 import { styleRoutes } from "./style";
@@ -48,11 +48,11 @@ async function claimByVerifiedEmail(db: D1Database, userId: string, emailNorm: s
     db
       .prepare(
         `UPDATE memberships SET user_id = ?, status = 'active', updated_at = ?
-          WHERE user_id IS NULL AND invited_email = ? AND status = 'invited'
+          WHERE user_id IS NULL AND invited_email = ? AND status = 'invited' AND created_at > ?
             AND NOT EXISTS (SELECT 1 FROM memberships m2 WHERE m2.organization_id = memberships.organization_id
                               AND m2.user_id = ? AND IFNULL(m2.unit_id,'') = IFNULL(memberships.unit_id,''))`,
       )
-      .bind(userId, now, emailNorm, userId),
+      .bind(userId, now, emailNorm, inviteCutoff(now), userId),
     db
       .prepare(
         `INSERT OR IGNORE INTO customer_accounts (id, user_id, organization_id, customer_id, method, verified_at, created_at)

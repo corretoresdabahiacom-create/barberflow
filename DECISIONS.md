@@ -182,3 +182,9 @@ Ataques automatizados contra uma cópia local da API (banco de teste; nunca cont
 - **JWT:** recusa `crit` e validade acima de 2 h (reforço; exigiria assinatura do Google).
 - **Correção do ADR-043:** o teste de injeção nas páginas `/s` e `/k` não montava a página (sem `ASSETS`), logo não provava nada; refeito com a página montada, e o escape resistiu. A 2FA da plataforma também usa `AI_KEY_SECRET` quando não há `MFA_SECRET`; só fica desligada sem os dois.
 - **Prova dos testes:** cada defesa foi desligada de propósito e a suíte acusou.
+
+## ADR-045 — Segunda tranca no banco e convite com prazo (2026-12-24)
+Os ataques de convite, papel, outra barbearia/unidade, pagamento e horário já eram barrados nas rotas. A migração 0014 repete no banco o que só existia no código: convite só para o mesmo e-mail verificado, vínculo de cliente só com e-mail verificado, soma dos pagamentos ≤ total. (Virar dono, horário duplicado e mistura de barbearias já eram barrados por CHECK, chave primária e chaves estrangeiras compostas.)
+- **Convite de equipe vence em 30 dias** (antes valia para sempre, inclusive para e-mail digitado errado); convidar de novo renova. Reativar um convite suspenso volta a "convite", não a vínculo sem pessoa.
+- Teste percorre TODAS as rotas públicas automaticamente; rota pública nova já nasce vigiada.
+- CSRF e injeção (SQL/HTML) ficaram como estavam: já têm duas camadas cada (SameSite=Strict + origem; parâmetros + regra estática no CI; escape + CSP).

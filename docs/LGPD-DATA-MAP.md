@@ -1,6 +1,6 @@
 # Mapa de dados pessoais (LGPD) — registro das operações de tratamento (art. 37)
 
-Revisado em 2026-12-15 a partir do código (migrações 0001–0013). Mantenha coerente com a Política de Privacidade (`apps/web/src/content/legal.ts`). **Rascunho técnico: validar com advogado(a)/encarregado(a).**
+Revisado em 2026-12-15 a partir do código (migrações 0001–0014). Mantenha coerente com a Política de Privacidade (`apps/web/src/content/legal.ts`). **Rascunho técnico: validar com advogado(a)/encarregado(a).**
 
 Papéis: o **operador da plataforma** (empresa dona do NaRégua) é **controlador** dos dados de conta/uso; cada **barbearia** é **controladora** dos dados dos clientes dela, e a plataforma é **operadora** desses dados.
 

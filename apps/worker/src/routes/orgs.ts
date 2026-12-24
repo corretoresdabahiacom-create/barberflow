@@ -8,7 +8,7 @@ import { allowedUnits, requirePerm } from "../auth/rbac";
 import { audit, auditStmt } from "../lib/audit";
 import { HttpError, notFound, parseBody } from "../lib/http";
 import { isValidTimeZone } from "../lib/time";
-import { isoNow, newId } from "../lib/util";
+import { inviteCutoff, isoNow, newId } from "../lib/util";
 import { catalogRoutes } from "./catalog";
 import { agendaRoutes } from "./agenda";
 import { customerRoutes } from "./customers";
@@ -250,12 +250,12 @@ scoped.get("/members", async (c) => {
   const org = c.get("org");
   requirePerm(org, "user.manage");
   const { results } = await c.env.DB.prepare(
-    `SELECT m.id, m.role, m.status, m.unit_id, m.can_receive_payments, m.invited_email, u.email, u.display_name, un.name AS unit_name
+    `SELECT m.id, m.role, CASE WHEN m.status = 'invited' AND m.created_at <= ? THEN 'expired' ELSE m.status END AS status, m.unit_id, m.can_receive_payments, m.invited_email, u.email, u.display_name, un.name AS unit_name
        FROM memberships m LEFT JOIN users u ON u.id = m.user_id
        LEFT JOIN units un ON un.organization_id = m.organization_id AND un.id = m.unit_id
       WHERE m.organization_id = ? ORDER BY m.created_at`,
   )
-    .bind(org.id)
+    .bind(inviteCutoff(isoNow(c.get("deps").now())), org.id)
     .all();
   return c.json({ members: results });
 });
@@ -275,6 +275,8 @@ scoped.post("/members", async (c) => {
   const id = newId();
   try {
     await c.env.DB.batch([
+      // convidar de novo renova um convite vencido
+      c.env.DB.prepare("DELETE FROM memberships WHERE organization_id = ? AND unit_id = ? AND invited_email = ? AND status = 'invited' AND created_at <= ?").bind(org.id, body.unitId, email, inviteCutoff(now)),
       c.env.DB.prepare(
         `INSERT INTO memberships (id, organization_id, unit_id, user_id, invited_email, role, status, can_receive_payments, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -316,10 +318,10 @@ scoped.patch("/members/:id", async (c) => {
   const now = isoNow(c.get("deps").now());
   await c.env.DB.batch([
     c.env.DB.prepare(
-      `UPDATE memberships SET role = COALESCE(?, role), status = COALESCE(?, status),
+      `UPDATE memberships SET role = COALESCE(?, role), status = CASE WHEN user_id IS NULL AND ? = 'active' THEN 'invited' ELSE COALESCE(?, status) END,
               can_receive_payments = COALESCE(?, can_receive_payments), updated_at = ?
         WHERE organization_id = ? AND id = ?`,
-    ).bind(body.role ?? null, body.status ?? null, body.canReceivePayments === undefined ? null : body.canReceivePayments ? 1 : 0, now, org.id, m.id),
+    ).bind(body.role ?? null, body.status ?? null, body.status ?? null, body.canReceivePayments === undefined ? null : body.canReceivePayments ? 1 : 0, now, org.id, m.id),
     auditStmt(c.env.DB, { orgId: org.id, actorUserId: c.get("user").id, action: "member.updated", entity: "membership", entityId: m.id, details: body, now }),
   ]);
   return c.json({ ok: true });
