@@ -32,15 +32,17 @@ const view = (r: Row) => ({
   position: r.position, enabled: r.enabled === 1, lastStatus: r.last_status, lastUsedAt: r.last_used_at,
 });
 
-/** Só https, host com nome (nada de IP, localhost ou domínios internos), sem credenciais/porta/consulta. */
+/** Só https, host com nome (nada de IP, localhost, domínios internos nem DNS curinga que aponta para IP interno), sem credenciais/porta/consulta. Não impede "DNS rebinding"; a Cloudflare não deixa o Worker alcançar rede privada. */
 export function validateBaseUrl(raw: string): string {
   let u: URL;
   try { u = new URL(raw.trim()); } catch { throw new HttpError(422, "validation_error", "Endereço inválido."); }
-  const h = u.hostname.toLowerCase();
+  const h = u.hostname.toLowerCase().replace(/\.+$/, ""); // "localhost." e "x.internal." valem como sem o ponto final
   const bad =
     u.protocol !== "https:" || u.username || u.password || u.port || u.search || u.hash ||
     !h.includes(".") || /^[\d.]+$/.test(h) || h.includes(":") || h.startsWith("[") ||
-    /(^|\.)(localhost|local|internal|intranet|lan|home|corp|test|invalid|example)$/.test(h);
+    /(^|\.)(localhost|local|internal|intranet|lan|home|corp|test|invalid|example)$/.test(h) ||
+    // DNS "curinga" que aponta para 127.0.0.1/rede interna e hospedagens de terceiros/da própria plataforma (laço e vazamento de chave)
+    /(^|\.)(nip\.io|sslip\.io|xip\.io|traefik\.me|localtest\.me|lvh\.me|vcap\.me|workers\.dev|pages\.dev|corretoresdabahia-com\.workers\.dev)$/.test(h);
   if (bad) throw new HttpError(422, "validation_error", "Use um endereço https público (ex.: https://api.provedor.com/v1), sem IP, porta ou credenciais.");
   const out = `${u.origin}${u.pathname}`.replace(/\/+$/, "");
   if (out.length > 200) throw new HttpError(422, "validation_error", "Endereço longo demais.");

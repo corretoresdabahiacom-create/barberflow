@@ -24,7 +24,9 @@ export function Login() {
   const [waitUntil, setWaitUntil] = useState(0);
   const [tick, setTick] = useState(Date.now());
   const { busy, error, setError, run } = useAsync();
-  const next = params.get("next") || (params.get("novo") ? "/app?novo=1" : "/c");
+  // Só caminho interno ("/x"); "//site", "/\\site" ou "https://…" viram o destino padrão (evita redirecionar para site de fora).
+  const asked = params.get("next") ?? "";
+  const next = /^\/(?![/\\])/.test(asked) ? asked : params.get("novo") ? "/app?novo=1" : "/c";
 
   useEffect(() => {
     if (waitUntil <= Date.now()) return;
