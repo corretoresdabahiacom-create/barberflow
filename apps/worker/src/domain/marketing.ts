@@ -31,7 +31,11 @@ export function audienceSql(seg: Segment, nowMs: number): { from: string; binds:
   return { from, binds };
 }
 
-export const firstName = (n: string): string => n.trim().split(/\s+/)[0] ?? n;
+/** Primeiro nome para e-mails: só letras. O nome é digitado por qualquer pessoa; link ou número ali viraria golpe assinado pela barbearia. */
+export const firstName = (n: string): string => {
+  const f = n.trim().split(/\s+/)[0] ?? "";
+  return /^[\p{L}\p{M}'’-]{2,30}$/u.test(f) ? f : "cliente";
+};
 
 export function marketingConfigured(env: Env, deps: AppDeps): boolean {
   return Boolean(env.UNSUBSCRIBE_SECRET && env.PUBLIC_BASE_URL && deps.email.enabled(env));

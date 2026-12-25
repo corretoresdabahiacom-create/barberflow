@@ -92,7 +92,13 @@ export const fakeAi = {
   realFetch: null as ((url: string, init: RequestInit) => Promise<Response>) | null,
 };
 
+/** Troca de senha simulada (uid do Firebase → instante em ms): o que o Google informaria no login. */
+export const passwordChange = new Map<string, number>();
+/** Cabeçalho da confirmação de identidade (senha digitada agora) para ações sensíveis. */
+export const reauthFor = async (uid: string, email?: string): Promise<Record<string, string>> => ({ "x-reauth-token": await signToken({ uid, ...(email ? { email } : {}) }) });
+
 export const testDeps: AppDeps = {
+  passwordChangedAt: async (token) => passwordChange.get(JSON.parse(atob(token.split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/"))).sub as string) ?? null,
   ai: {
     available: (env, extra) => (fakeAi.realFetch ? createAiClient(fakeAi.realFetch).available(env, extra) : fakeAi.providers),
     generate: async (req, env, extra, opts) => {
@@ -131,6 +137,7 @@ export const E = env as unknown as Env;
 
 export function reset(): void {
   resetRateLimits();
+  passwordChange.clear();
   mailer.enabled = true;
   mailer.sent = [];
   mailer.failWith = null;
@@ -297,7 +304,9 @@ export async function currentTotp(userId: string, step = 0): Promise<string> {
 
 /** Ativa a 2FA para a sessão dada (cadastro completo pelo app). Devolve os códigos de recuperação. */
 export async function enableMfa(token: string): Promise<string[]> {
-  const setup = await api("POST", "/api/me/mfa/setup", { token });
+  const who = (await api("GET", "/api/me", { token })).body.user as { id: string; email: string };
+  const { uid } = (await E.DB.prepare("SELECT firebase_uid AS uid FROM users WHERE id = ?").bind(who.id).first<{ uid: string }>())!;
+  const setup = await api("POST", "/api/me/mfa/setup", { token, headers: await reauthFor(uid, who.email) });
   if (setup.status !== 200) throw new Error(`enableMfa setup: ${setup.status} ${JSON.stringify(setup.body)}`);
   const { totpAt, stepAt } = await import("../src/lib/totp");
   const r = await api("POST", "/api/me/mfa/enable", { token, body: { code: await totpAt(setup.body.secret, stepAt(clock.ms)) } });

@@ -78,6 +78,7 @@ securityRoutes.post("/mfa/setup", async (c) => {
   if (!c.get("session")) throw new HttpError(409, "use_app", "Ative a verificação em duas etapas pelo app");
   const existing = await c.env.DB.prepare("SELECT enabled_at FROM user_mfa WHERE user_id = ?").bind(user.id).first<{ enabled_at: string | null }>();
   if (existing?.enabled_at) throw new HttpError(409, "mfa_already_enabled", "A verificação em duas etapas já está ativa");
+  await requireRecentLogin(c, user); // cookie roubado não pode ativar a 2FA e trancar o titular do lado de fora
   rateLimit(`mfa-setup:${user.id}`, 10, 60 * 60_000, c.get("deps").now().getTime());
   const plain = newTotpSecret();
   await c.env.DB.prepare(
@@ -176,9 +177,9 @@ securityRoutes.post("/consents/marketing", async (c) => {
   const b = await parseBody(c, z.object({ organizationId: z.string().min(10).max(64), granted: z.literal(false) }).strict());
   const { results } = await c.env.DB.prepare("SELECT customer_id FROM customer_accounts WHERE user_id = ? AND organization_id = ?").bind(user.id, b.organizationId).all<{ customer_id: string }>();
   if (!results.length) throw notFound();
-  await c.env.DB.batch(results.map((r) => c.env.DB.prepare(
-    "INSERT INTO customer_consents (id, organization_id, customer_id, purpose, channel, granted, source, created_at) VALUES (?, ?, ?, 'marketing', 'email', 0, 'portal', ?)",
-  ).bind(newId(), b.organizationId, r.customer_id, now)));
+  await c.env.DB.batch(results.flatMap((r) => ["email", "whatsapp"].map((channel) => c.env.DB.prepare(
+    "INSERT INTO customer_consents (id, organization_id, customer_id, purpose, channel, granted, source, created_at) VALUES (?, ?, ?, 'marketing', ?, 0, 'portal', ?)",
+  ).bind(newId(), b.organizationId, r.customer_id, channel, now))));
   return c.json({ ok: true });
 });
 

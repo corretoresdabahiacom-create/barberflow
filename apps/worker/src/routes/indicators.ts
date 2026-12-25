@@ -41,7 +41,7 @@ indicatorRoutes.get("/indicators", async (c) => {
     `SELECT a.customer_id, a.professional_id, a.starts_at, a.total_cents FROM appointments a
       WHERE a.organization_id = ? AND a.status = 'completed' AND a.starts_at >= ? AND a.starts_at <= ?${unitFilter}
       ORDER BY a.starts_at LIMIT 20000`,
-  ).bind(org.id, since, toIso(nowMs)).all<Row>();
+  ).bind(org.id, since, toIso(nowMs), ...binds).all<Row>();
   const rows = done.results;
   const t30 = nowMs - 30 * DAY;
   const t60 = nowMs - 60 * DAY;

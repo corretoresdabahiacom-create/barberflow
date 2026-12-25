@@ -53,7 +53,7 @@ export async function planUsage(db: D1Database, orgId: string): Promise<{ units:
   return { units: u?.n ?? 0, professionals: p?.n ?? 0 };
 }
 
-/** Verificação antes de criar (melhor esforço: duas criações simultâneas no limite podem passar por 1). */
+/** Verificação antes de criar, para a mensagem com o nome do plano. A garantia (pedidos simultâneos, reativação) é o gatilho da migração 0015. */
 export async function assertWithinLimit(db: D1Database, orgId: string, nowIso: string, kind: "units" | "professionals"): Promise<void> {
   const [plan, usage] = await Promise.all([effectivePlan(db, orgId, nowIso), planUsage(db, orgId)]);
   const max = kind === "units" ? plan.maxUnits : plan.maxProfessionals;

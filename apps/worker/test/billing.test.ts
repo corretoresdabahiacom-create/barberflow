@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { crc16, pixPayload } from "../src/domain/pix";
 import { runScheduled } from "../src/domain/outbox";
-import { E, api, clock, createShop, platformToken, reset, signToken, testDeps, type Shop } from "./helpers";
+import { E, api, clock, createShop, platformToken, reauthFor, reset, signToken, testDeps, type Shop } from "./helpers";
 
 beforeEach(async () => {
   reset();
@@ -59,7 +59,7 @@ describe("cobrança manual e suspensão por atraso", () => {
   });
 
   it("dono de conta suspensa recebe como regularizar: WhatsApp, PIX com o valor do plano e link", async () => {
-    await api("PUT", "/api/platform/settings", { token: t, body: { pixKey: "naregua@exemplo.com", pixName: "NaRegua Pagamentos", pixCity: "Salvador", pixLink: "https://pix.exemplo.com/pagar", supportWhatsapp: "5575999660733" } });
+    await api("PUT", "/api/platform/settings", { token: t, body: { pixKey: "naregua@exemplo.com", pixName: "NaRegua Pagamentos", pixCity: "Salvador", pixLink: "https://pix.exemplo.com/pagar", supportWhatsapp: "5575999660733" }, headers: await reauthFor("plat-admin", "dona@plataforma.test") });
     await setSub(S.orgId, "profissional", clock.ms - 5 * DAY);
     await runScheduled(E, testDeps);
     const me = await api("GET", "/api/me", { token: S.ownerToken });
@@ -114,7 +114,7 @@ describe("cobrança manual e suspensão por atraso", () => {
     const r = await api("POST", `/api/platform/orgs/${S.orgId}/payments`, { token: t, body: { planId: "premium", amountCents: null, method: "pix", paidAt: null, note: null } });
     expect((await api("GET", "/api/platform/dashboard", { token: t })).body.receivedThisMonthCents).toBe(50000);
     const list = await api("GET", `/api/platform/payments?orgId=${S.orgId}`, { token: t });
-    expect((await api("POST", `/api/platform/payments/${list.body.payments[0].id}/void`, { token: t })).status).toBe(200);
+    expect((await api("POST", `/api/platform/payments/${list.body.payments[0].id}/void`, { token: t, headers: await reauthFor("plat-admin", "dona@plataforma.test") })).status).toBe(200);
     expect((await api("GET", "/api/platform/dashboard", { token: t })).body.receivedThisMonthCents).toBe(0);
     expect(r.status).toBe(201);
   });
@@ -155,9 +155,9 @@ describe("excluir conta (barbearia)", () => {
     const A = await createShop("del-a", { plan: null });
     const B = await createShop("del-b", { plan: null });
     await api("POST", `/api/platform/orgs/${A.orgId}/payments`, { token: t, body: { planId: "basico", amountCents: null, method: "pix", paidAt: null, note: null } });
-    expect((await api("DELETE", `/api/platform/orgs/${A.orgId}`, { token: t, body: { confirmName: "errado" } })).status).toBe(400);
+    expect((await api("DELETE", `/api/platform/orgs/${A.orgId}`, { token: t, body: { confirmName: "errado" }, headers: await reauthFor("plat-admin", "dona@plataforma.test") })).status).toBe(400);
     expect((await api("DELETE", `/api/platform/orgs/${A.orgId}`, { token: B.ownerToken, body: { confirmName: "Barbearia del-a" } })).status).toBe(404);
-    expect((await api("DELETE", `/api/platform/orgs/${A.orgId}`, { token: t, body: { confirmName: "Barbearia del-a" } })).status).toBe(200);
+    expect((await api("DELETE", `/api/platform/orgs/${A.orgId}`, { token: t, body: { confirmName: "Barbearia del-a" }, headers: await reauthFor("plat-admin", "dona@plataforma.test") })).status).toBe(200);
     for (const table of ["organizations", "units", "services", "professionals", "memberships", "org_subscriptions"]) {
       const col = table === "organizations" ? "id" : "organization_id";
       expect(await E.DB.prepare(`SELECT 1 AS x FROM ${table} WHERE ${col} = ?`).bind(A.orgId).first(), table).toBeNull();
@@ -187,7 +187,7 @@ describe("acessos (logins)", () => {
     S.ownerToken = await signToken({ uid: S.ownerUid });
     expect((await api("GET", "/api/me", { token: S.ownerToken })).status).toBe(200);
 
-    expect((await api("DELETE", `/api/platform/users/${uid}`, { token: t })).status).toBe(200);
+    expect((await api("DELETE", `/api/platform/users/${uid}`, { token: t, headers: await reauthFor("plat-admin", "dona@plataforma.test") })).status).toBe(200);
     const row = (await E.DB.prepare("SELECT status, email, display_name FROM users WHERE id = ?").bind(uid).first()) as any;
     expect(row).toEqual({ status: "suspended", email: null, display_name: null });
     expect(await E.DB.prepare("SELECT 1 AS x FROM memberships WHERE user_id = ? AND status = 'active'").bind(uid).first()).toBeNull();
@@ -198,7 +198,7 @@ describe("acessos (logins)", () => {
     const adminId = self.body.users.find((u: any) => u.email === "dona@plataforma.test").id;
     expect((await api("POST", `/api/platform/users/${adminId}/suspend`, { token: t })).status).toBe(409);
     const other = await platformToken({ uid: "plat-2", email: "dona@plataforma.test" });
-    expect((await api("DELETE", `/api/platform/users/${adminId}`, { token: other })).status).toBe(409);
+    expect((await api("DELETE", `/api/platform/users/${adminId}`, { token: other, headers: await reauthFor("plat-2", "dona@plataforma.test") })).status).toBe(409);
   });
 });
 
@@ -208,9 +208,9 @@ describe("configurações de pagamento", () => {
     const S = await createShop("cfg", { plan: null });
     const ok = { pixKey: "chave@pix.com", pixName: "Dev", pixCity: "Salvador", pixLink: "", supportWhatsapp: "5575999660733" };
     expect((await api("PUT", "/api/platform/settings", { token: S.ownerToken, body: ok })).status).toBe(404);
-    expect((await api("PUT", "/api/platform/settings", { token: t, body: { ...ok, pixLink: "http://inseguro" } })).status).toBe(400);
-    expect((await api("PUT", "/api/platform/settings", { token: t, body: { ...ok, supportWhatsapp: "(75) 99966-0733" } })).status).toBe(400);
-    expect((await api("PUT", "/api/platform/settings", { token: t, body: ok })).status).toBe(200);
+    expect((await api("PUT", "/api/platform/settings", { token: t, body: { ...ok, pixLink: "http://inseguro" }, headers: await reauthFor("plat-admin", "dona@plataforma.test") })).status).toBe(400);
+    expect((await api("PUT", "/api/platform/settings", { token: t, body: { ...ok, supportWhatsapp: "(75) 99966-0733" }, headers: await reauthFor("plat-admin", "dona@plataforma.test") })).status).toBe(400);
+    expect((await api("PUT", "/api/platform/settings", { token: t, body: ok, headers: await reauthFor("plat-admin", "dona@plataforma.test") })).status).toBe(200);
     const g = await api("GET", "/api/platform/settings", { token: t });
     expect(g.body).toMatchObject({ pixKey: "chave@pix.com", supportWhatsapp: "5575999660733", pixLink: "" });
     // o dono vê os dados de pagamento no próprio plano

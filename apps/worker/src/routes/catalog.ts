@@ -103,9 +103,10 @@ async function loadPro(db: D1Database, orgId: string, proId: string): Promise<{ 
 }
 
 /** Escrita no cadastro do profissional: exige catalog.write em ao menos uma das unidades dele (ou vínculo da organização). */
+/** Cadastro e preços valem em TODAS as unidades do profissional: exige permissão em cada uma. */
 function canWritePro(org: OrgContext, unitIds: string[]): boolean {
   if (unitIds.length === 0) return allowedUnits(org, "catalog.write") === "all";
-  return unitIds.some((u) => can(org, "catalog.write", u));
+  return unitIds.every((u) => can(org, "catalog.write", u));
 }
 
 async function assertUnitsInOrg(db: D1Database, orgId: string, unitIds: string[]): Promise<void> {
@@ -337,7 +338,7 @@ const blockBody = z
   .strict();
 
 async function canManageBlocks(org: OrgContext, pro: ProRow, unitIds: string[], userId: string): Promise<boolean> {
-  if (canWritePro(org, unitIds)) return true;
+  if (unitIds.some((u) => can(org, "catalog.write", u)) || canWritePro(org, unitIds)) return true; // folga/bloqueio: basta gerir uma das unidades
   return pro.user_id === userId && can(org, "agenda.write_own");
 }
 

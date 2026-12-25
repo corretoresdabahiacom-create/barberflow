@@ -122,6 +122,7 @@ export async function printCard(front: Blob, back: Blob): Promise<void> {
   const [a, b] = await Promise.all([toUrl(front), toUrl(back)]);
   const w = window.open("", "_blank");
   if (!w) throw new Error("O navegador bloqueou a janela de impressão. Permita pop-ups e tente de novo.");
+  // nosemgrep: html-cru -- só entram duas imagens data: geradas aqui, sem texto do usuário
   w.document.write(`<!doctype html><title>Cartão — frente e verso</title><style>@page{size:90mm 50mm;margin:0}body{margin:0}img{display:block;width:90mm;height:50mm;page-break-after:always}@media screen{body{background:#eee;padding:16px}img{margin:0 auto 16px;box-shadow:0 2px 12px #0003}}</style><img src="${a}" alt="Frente"><img src="${b}" alt="Verso">`);
   w.document.close();
   await Promise.all(Array.from(w.document.images).map((im) => im.decode().catch(() => undefined)));
@@ -131,7 +132,7 @@ export async function printCard(front: Blob, back: Blob): Promise<void> {
 
 /**
  * Converte o SVG em PNG (no navegador) para compartilhar ou baixar.
- * Carrega por data: URL e não por blob: — a política de segurança do app (CSP) só deixa `img-src 'self' data: https:`.
+ * Carrega por data: URL e não por blob: — a política de segurança do app (CSP) só deixa `img-src 'self' data:`.
  */
 export async function svgToPng(svg: string, w = W, h = H): Promise<Blob> {
   const fail = () => new Error("Não foi possível gerar a imagem.");

@@ -19,6 +19,11 @@
     }
   ],
   "ai": { "binding": "AI" },
+  // Limite de pedidos por IP (nativo da Cloudflare, funciona no plano gratuito). period só aceita 10 ou 60 segundos.
+  "ratelimits": [
+    { "name": "RL_API", "namespace_id": "4101", "simple": { "limit": 600, "period": 60 } },
+    { "name": "RL_AUTH", "namespace_id": "4102", "simple": { "limit": 60, "period": 60 } }
+  ],
   "observability": { "enabled": true, "head_sampling_rate": 1 },
   "triggers": { "crons": ["*/15 * * * *"] },
   "vars": {

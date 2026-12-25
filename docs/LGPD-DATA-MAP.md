@@ -1,6 +1,6 @@
 # Mapa de dados pessoais (LGPD) — registro das operações de tratamento (art. 37)
 
-Revisado em 2026-12-15 a partir do código (migrações 0001–0014). Mantenha coerente com a Política de Privacidade (`apps/web/src/content/legal.ts`). **Rascunho técnico: validar com advogado(a)/encarregado(a).**
+Revisado em 2026-12-25 a partir do código (migrações 0001–0015). Mantenha coerente com a Política de Privacidade (`apps/web/src/content/legal.ts`). **Rascunho técnico: validar com advogado(a)/encarregado(a).**
 
 Papéis: o **operador da plataforma** (empresa dona do NaRégua) é **controlador** dos dados de conta/uso; cada **barbearia** é **controladora** dos dados dos clientes dela, e a plataforma é **operadora** desses dados.
 
@@ -11,7 +11,7 @@ Papéis: o **operador da plataforma** (empresa dona do NaRégua) é **controlado
 | Sessões/aparelhos (rótulo "Chrome no Android", datas) | Manter login, aviso de novo acesso | Sim | Execução de contrato; segurança (7º, V e IX; 46) | D1 `auth_sessions` (só hash do cookie) | 14 dias de validade; histórico ~90 dias | — | Cookie HttpOnly/Secure/SameSite | Revogadas na exclusão |
 | Segredo 2FA e códigos de recuperação | Proteger a conta | Sim (quem ativar) | Execução de contrato; segurança | D1 `user_mfa` (cifrado AES-GCM), `mfa_recovery_codes` (hash) | Até desativar | — | Segredo do Worker `MFA_SECRET` | Apagado ao desativar/excluir |
 | Aceite dos Termos (versão, data) | Prova do aceite | Sim | Exercício regular de direitos (7º, VI) | D1 `users`, `audit_logs` | 5 anos após o fim da conta | — | Auditoria append-only | Mantido (base legal própria) |
-| IP em registros de segurança | Segurança, antifraude, Marco Civil art. 15 | Sim | Obrigação legal; legítimo interesse (7º, II e IX) | D1 `audit_logs.ip`; memória (limites) | 6 meses (IP); auditoria 5 anos | Cloudflare | Acesso só do dono/plataforma | Rotina de expurgo de IP (pendente, ver abaixo) |
+| IP em registros de segurança | Segurança, antifraude, Marco Civil art. 15 | Sim | Obrigação legal; legítimo interesse (7º, II e IX) | D1 `audit_logs.ip`; memória (limites) | 6 meses (IP); auditoria 5 anos | Cloudflare | Acesso só do dono/plataforma | IP apagado sozinho após 6 meses (rotina automática, testada) |
 | Cliente da barbearia: nome, telefone, e-mail (opc.), observações | Agendamento e avisos do serviço | Sim | Execução de contrato/procedimentos preliminares (7º, V) — controlador: barbearia | D1 `customers`, `appointments` | Enquanto a barbearia mantiver | Barbearia; e-mail (se ligado) | Isolamento por organização; RBAC | Anonimizar (dono ou titular pelo app) |
 | Consentimentos de comunicação | Provar opt-in/opt-out | Sim | Obrigação legal; exercício de direitos | D1 `customer_consents` (append-only) | Enquanto houver cadastro + 5 anos | — | Append-only | Apagado só com a barbearia |
 | E-mail para promoções | Marketing da barbearia | Não (opcional) | **Consentimento** (7º, I), caixa separada e desmarcada | D1 `customers`, `outbox` | Até revogar | Provedor de e-mail | Link de descadastro assinado; revogação no app | Revogar (link ou app) |
@@ -28,6 +28,5 @@ Papéis: o **operador da plataforma** (empresa dona do NaRégua) é **controlado
 IMEI, contatos, arquivos do aparelho, localização precisa, fingerprinting, dados sensíveis (art. 5º, II) de forma intencional. A foto do "Monte seu visual" pode revelar traços físicos: por isso consentimento específico, sem armazenamento e sem inferência de atributos sensíveis.
 
 ## Pendências conhecidas
-- Expurgo automático de IP em `audit_logs` após 6 meses: a tabela é append-only (gatilho); exige decisão (anonimizar o IP por rotina com exceção no gatilho). Hoje o IP é gravado em eventos de agenda (criar/cancelar/remarcar), aceite de termos e criação de sessão.
 - Contratos de operador (DPA) com Cloudflare e Google: aceitar os termos de proteção de dados nos painéis dos dois (gratuito) e guardar cópia.
 - Relatório de Impacto (RIPD) recomendado para o recurso de foto e para o chat, se crescerem.

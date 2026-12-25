@@ -130,6 +130,7 @@ agendaRoutes.post("/appointments", async (c) => {
   const nowMs = deps.now().getTime();
 
   let customerId: string;
+  let newCustomer = false;
   if (b.customerId) {
     requirePerm(org, "customer.read", b.unitId);
     const cu = await c.env.DB.prepare("SELECT id FROM customers WHERE organization_id = ? AND id = ? AND status = 'active'").bind(org.id, b.customerId).first();
@@ -137,11 +138,11 @@ agendaRoutes.post("/appointments", async (c) => {
     customerId = b.customerId;
   } else {
     requirePerm(org, "customer.write", b.unitId);
-    customerId = (await findOrCreateCustomer(c.env.DB, org.id, b.customer!, toIso(nowMs), "staff")).id;
+    ({ id: customerId, created: newCustomer } = await findOrCreateCustomer(c.env.DB, org.id, b.customer!, toIso(nowMs), "staff"));
   }
 
   const appt = await createAppointment({
-    db: c.env.DB, unit, professionalId: b.professionalId, customerId, serviceIds: b.serviceIds, startsAtMs: startMs,
+    db: c.env.DB, unit, professionalId: b.professionalId, customerId, newCustomer, serviceIds: b.serviceIds, startsAtMs: startMs,
     source: "admin", actorUserId: user.id, actorKind: "staff", notes: b.notes ?? null, staffOverride: b.override === true,
     nowMs, ip: c.req.header("cf-connecting-ip") ?? null,
   });

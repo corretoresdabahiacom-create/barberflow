@@ -24,6 +24,25 @@ async function verifyTurnstile(token: string | undefined, ip: string | null, env
 }
 
 /**
+ * Pergunta ao Firebase quando a senha mudou, para derrubar as sessões abertas antes disso (inclusive a de quem roubou o acesso).
+ * Se o Google não responder, o login segue: falha aqui não pode trancar todo mundo para fora.
+ */
+async function passwordChangedAt(idToken: string, env: Env): Promise<number | null> {
+  if (!env.FIREBASE_API_KEY) return null;
+  try {
+    const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(env.FIREBASE_API_KEY)}`, {
+      // Referer: a chave pode estar restrita ao endereço do site no Google Cloud
+      method: "POST", headers: { "content-type": "application/json", referer: `${env.PUBLIC_BASE_URL ?? ""}/` }, body: JSON.stringify({ idToken }), signal: AbortSignal.timeout(3000),
+    });
+    if (!res.ok) { console.error("password_lookup_failed", res.status); return null; }
+    const u = ((await res.json()) as { users?: { passwordUpdatedAt?: number; validSince?: string }[] }).users?.[0];
+    return Math.max(Number(u?.passwordUpdatedAt ?? 0), Number(u?.validSince ?? 0) * 1000) || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Provedor de e-mail por HTTP: Brevo (chave xkeysib-…, grátis 300/dia sem domínio) ou Resend (chave re_…).
  * ATENÇÃO: nunca testado contra um provedor real nesta fase — só ativa com EMAIL_API_KEY + EMAIL_FROM configurados.
  */
@@ -55,6 +74,7 @@ const push: PushSender = {
 
 const deps: AppDeps = {
   verifyToken: verifyFirebaseToken,
+  passwordChangedAt,
   verifyTurnstile,
   now: () => new Date(),
   email,

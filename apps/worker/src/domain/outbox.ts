@@ -1,5 +1,6 @@
 import { suspendOverdue } from "./billing";
 import type { AppDeps, Env } from "../env";
+import { firstName } from "./marketing";
 import { isoNow, newId, toIso } from "../lib/util";
 
 /**
@@ -15,6 +16,7 @@ export const MAX_ATTEMPTS = 5;
 export const SEND_BATCH = 20;
 const ENQUEUE_BATCH = 50;
 const LEASE_MS = 10 * 60_000;
+const DAY_MS = 24 * 3600_000;
 
 interface Candidate {
   appointment_id: string;
@@ -31,11 +33,10 @@ interface Candidate {
 
 export function reminderMessage(c: Candidate): { subject: string; body: string } {
   const when = new Intl.DateTimeFormat("pt-BR", { timeZone: c.timezone, dateStyle: "full", timeStyle: "short" }).format(new Date(c.starts_at));
-  const first = c.customer_name.split(" ")[0] ?? c.customer_name;
   return {
     subject: `Lembrete: seu horário na ${c.org_name} é ${when}`,
     body: [
-      `Olá, ${first}!`,
+      `Olá, ${firstName(c.customer_name)}!`,
       "",
       `Lembrando do seu horário na ${c.org_name} (${c.unit_name}): ${when}.`,
       c.unit_phone ? `Precisa remarcar ou cancelar? Fale com a unidade: ${c.unit_phone}.` : "Precisa remarcar ou cancelar? Fale com a unidade.",
@@ -150,6 +151,11 @@ export async function dispatchOutbox(db: D1Database, env: Env, deps: AppDeps, no
 export async function runScheduled(env: Env, deps: AppDeps): Promise<{ enqueued: number } & DispatchResult> {
   const nowMs = deps.now().getTime();
   await suspendOverdue(env.DB, deps.now()); // cobrança: suspende contas com mais de 2 dias de atraso (independe de e-mail)
+  // Retenção prometida na Política de Privacidade: IP por 6 meses e histórico de aparelhos por 90 dias.
+  await env.DB.batch([
+    env.DB.prepare("UPDATE audit_logs SET ip = NULL WHERE ip IS NOT NULL AND created_at < ?").bind(toIso(nowMs - 181 * DAY_MS)), // tenant-ok: retenção vale para todas as organizações
+    env.DB.prepare("DELETE FROM auth_sessions WHERE expires_at < ?").bind(toIso(nowMs - 90 * DAY_MS)),
+  ]);
   // Sem provedor de e-mail configurado: nada é enfileirado nem enviado (recurso desligado).
   if (!deps.email.enabled(env)) return { enqueued: 0, sent: 0, retried: 0, failed: 0, skipped: 0 };
   const enqueued = await enqueueReminders(env.DB, nowMs);

@@ -267,6 +267,7 @@ meRoutes.post("/units/:slug/appointments", async (c) => {
       .first<{ id: string }>();
     customerId = byEmail?.id;
   }
+  const newCustomer = !customerId;
   if (!customerId) {
     if (!body.phone) throw new HttpError(400, "validation_error", "Informe seu telefone no primeiro agendamento");
     // Cliente novo criado a partir do login: não reaproveita registro de telefone alheio (evita sequestro de histórico).
@@ -291,7 +292,7 @@ meRoutes.post("/units/:slug/appointments", async (c) => {
   const limit = { customerId };
   await assertBookingLimit(c.env.DB, orgId, limit, nowMs);
   const appt = await createAppointment({
-    db: c.env.DB, unit, professionalId: body.professionalId, customerId, serviceIds: body.serviceIds, startsAtMs: ms,
+    db: c.env.DB, unit, professionalId: body.professionalId, customerId, newCustomer, serviceIds: body.serviceIds, startsAtMs: ms,
     source: "portal", actorUserId: user.id, actorKind: "customer", nowMs, limit,
   });
   return c.json({ appointment: appt }, 201);

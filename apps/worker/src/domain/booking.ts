@@ -206,6 +206,8 @@ export interface CreateParams {
   unit: UnitRow;
   professionalId: string;
   customerId: string;
+  /** O cadastro foi criado por este mesmo pedido. */
+  newCustomer?: boolean;
   serviceIds: string[];
   startsAtMs: number;
   source: "public" | "portal" | "admin";
@@ -221,7 +223,24 @@ export interface CreateParams {
   limit?: BookingLimit;
 }
 
+/** Agenda. Se falhar (horário já ocupado, limite…), apaga o cadastro que o próprio pedido acabou de criar: disputa perdida não enche a base de clientes. */
 export async function createAppointment(p: CreateParams) {
+  try {
+    return await bookAppointment(p);
+  } catch (e) {
+    if (p.newCustomer) {
+      const { db, customerId, unit: { organization_id: orgId } } = p;
+      const unused = "AND NOT EXISTS (SELECT 1 FROM appointments a WHERE a.organization_id = ?1 AND a.customer_id = ?2)";
+      await db.batch([
+        db.prepare("DELETE FROM customer_accounts WHERE organization_id = ?1 AND customer_id = ?2 " + unused).bind(orgId, customerId),
+        db.prepare("DELETE FROM customers WHERE organization_id = ?1 AND id = ?2 " + unused).bind(orgId, customerId),
+      ]).catch((err) => console.error("orphan_customer_cleanup_failed", err instanceof Error ? err.message : "unknown"));
+    }
+    throw e;
+  }
+}
+
+async function bookAppointment(p: CreateParams) {
   const { db, unit } = p;
   const orgId = unit.organization_id;
   const r = await resolveBooking(db, orgId, unit.id, p.professionalId, p.serviceIds);

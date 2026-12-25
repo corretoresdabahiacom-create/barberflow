@@ -30,6 +30,18 @@ authRoutes.post("/session", async (c) => {
   if (claims.iat < user.sessions_valid_after) throw new HttpError(401, "session_revoked", "Sessão revogada. Entre de novo.");
   if (user.status === "suspended") throw new HttpError(403, "account_suspended", "Conta suspensa");
 
+  // Senha trocada: as sessões abertas antes disso (inclusive as de quem roubou o acesso) deixam de valer.
+  const changedAt = await deps.passwordChangedAt(m[1] as string, c.env);
+  if (changedAt !== null) {
+    const r = await c.env.DB.prepare("UPDATE auth_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL AND created_at < ?").bind(now, user.id, isoNow(new Date(changedAt))).run();
+    if (r.meta.changes) {
+      await c.env.DB.batch([
+        auditStmt(c.env.DB, { orgId: null, actorUserId: user.id, action: "session.revoked_password_change", entity: "user", entityId: user.id, now }),
+        notifyStmt(c.env.DB, { userId: user.id, orgId: null, kind: "security", title: "Senha alterada", body: `A senha ou os dados de acesso mudaram em ${fmtBr(isoNow(new Date(changedAt)))} e os aparelhos conectados antes foram desconectados. Se não foi você, use "Esqueci a senha" agora.`, now }),
+      ]);
+    }
+  }
+
   const label = deviceLabel(c.req.header("user-agent"));
   const needMfa = await mfaEnabled(c.env.DB, user.id);
   // encerra a sessão anterior deste navegador, se houver (troca de conta / novo login)

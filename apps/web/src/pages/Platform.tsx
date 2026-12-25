@@ -6,8 +6,11 @@ import { Button, Card, Field, Input, Logo, Notice, Select, Spinner, useAsync } f
 import { api, errMsg } from "../lib/api";
 import { parseBRLToCents } from "../lib/money";
 import { useAuth } from "../lib/auth";
+import { Reauth } from "./Account";
 
-const P = (path: string, init: { method?: string; body?: unknown } = {}) => api<any>(`/platform${path}`, { auth: true, ...init } as never);
+const P = (path: string, init: { method?: string; body?: unknown; headers?: Record<string, string> } = {}) => api<any>(`/platform${path}`, { auth: true, ...init } as never);
+/** Ações críticas do painel: a senha digitada agora vai como prova de identidade. */
+const proof = (token: string) => ({ "X-Reauth-Token": token });
 const dt = (s: string | null) => (s ? new Date(s).toLocaleDateString("pt-BR") : "—");
 const STATE: Record<string, [string, string]> = {
   ok: ["Em dia", "text-ok"], due_soon: ["Vence em breve", "text-warn"], overdue: ["Em atraso", "text-bad"], suspended: ["Suspensa", "text-bad"], none: ["Sem cobrança", "text-mute"],
@@ -131,6 +134,7 @@ function AccountActions({ row, plans, busy, run, reload }: { row: any; plans: an
   const [del, setDel] = useState(false);
   const [confirm, setConfirm] = useState("");
   const [history, setHistory] = useState<any[] | null>(null);
+  const [voiding, setVoiding] = useState<string | null>(null);
   const suspended = row.org_status === "suspended";
   const go = async (fn: () => Promise<unknown>, ok: string) => { setMsg(null); if (await run(fn) !== undefined) { setMsg(ok); await reload(); } };
   const cents = amount.trim() === "" ? null : parseBRLToCents(amount);
@@ -155,13 +159,14 @@ function AccountActions({ row, plans, busy, run, reload }: { row: any; plans: an
       {suspended && <p className="text-xs text-mute">Motivo: {row.suspended_reason === "overdue" ? "atraso de mais de 2 dias (automático)" : "suspensão manual"}{row.suspended_at ? ` em ${dt(row.suspended_at)}` : ""}.</p>}
       {history && (history.length === 0 ? <p className="text-sm text-mute">Nenhum pagamento registrado.</p> : (
         <ul className="space-y-1 text-sm">{history.map((h) => (
-          <li key={h.id} className="flex items-center justify-between gap-2"><span className={h.status === "voided" ? "text-mute line-through" : ""}>{dt(h.paid_at)} · {h.plan_id} · {h.method} · {formatBRL(h.amount_cents)}{h.note ? ` · ${h.note}` : ""}</span>
-            {h.status === "confirmed" && <button className="shrink-0 text-xs text-bad underline" onClick={() => void go(() => P(`/payments/${h.id}/void`, { method: "POST" }), "Pagamento estornado (o vencimento não muda).")}>Estornar</button>}</li>))}</ul>))}
+          <li key={h.id} className="flex flex-wrap items-center justify-between gap-2"><span className={h.status === "voided" ? "text-mute line-through" : ""}>{dt(h.paid_at)} · {h.plan_id} · {h.method} · {formatBRL(h.amount_cents)}{h.note ? ` · ${h.note}` : ""}</span>
+            {h.status === "confirmed" && <button className="shrink-0 text-xs text-bad underline" onClick={() => setVoiding(voiding === h.id ? null : h.id)}>Estornar</button>}
+            {voiding === h.id && <div className="w-full"><Reauth mfa={false} danger label="Confirmar estorno" onConfirm={async (t) => { await P(`/payments/${h.id}/void`, { method: "POST", headers: proof(t) }); setVoiding(null); setHistory(null); setMsg("Pagamento estornado (o vencimento não muda)."); await reload(); }} /></div>}</li>))}</ul>))}
       {del && (
         <div className="space-y-2 rounded-[12px] border border-bad/60 p-3">
           <p className="text-sm text-bad">Exclui DEFINITIVAMENTE a barbearia e todos os dados dela (agenda, clientes, financeiro…). O histórico de pagamentos para a plataforma é mantido. Não dá para desfazer.</p>
           <Field label={`Digite o nome exato para confirmar: ${row.name}`}><Input value={confirm} onChange={(e) => setConfirm(e.target.value)} /></Field>
-          <Button variant="danger" disabled={busy || confirm.trim() !== row.name} onClick={() => void go(() => P(`/orgs/${row.id}`, { method: "DELETE", body: { confirmName: confirm.trim() } }), "Conta excluída.")}>Excluir definitivamente</Button>
+          {confirm.trim() === row.name && <Reauth mfa={false} danger label="Excluir definitivamente" onConfirm={async (t) => { await P(`/orgs/${row.id}`, { method: "DELETE", body: { confirmName: confirm.trim() }, headers: proof(t) }); await reload(); }} />}
         </div>)}
     </div>
   );
@@ -175,10 +180,10 @@ function Accesses() {
   const { busy, error, setError, run } = useAsync();
   const load = useCallback(() => P(`/users?q=${encodeURIComponent(q)}`).then((r) => setRows(r.users)).catch((e) => setError(errMsg(e))), [q, setError]);
   useEffect(() => { void load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
-  const act = async (id: string, what: "suspend" | "activate" | "delete") => {
+  const act = async (id: string, what: "suspend" | "activate") => {
     setMsg(null);
-    const r = await run(() => P(what === "delete" ? `/users/${id}` : `/users/${id}/${what}`, { method: what === "delete" ? "DELETE" : "POST" }));
-    if (r) { setMsg(what === "suspend" ? "Acesso suspenso." : what === "activate" ? "Acesso ativado." : "Acesso excluído."); setSure(null); await load(); }
+    const r = await run(() => P(`/users/${id}/${what}`, { method: "POST" }));
+    if (r) { setMsg(what === "suspend" ? "Acesso suspenso." : "Acesso ativado."); await load(); }
   };
   return (
     <div className="space-y-3">
@@ -192,8 +197,9 @@ function Accesses() {
             <span className={`shrink-0 text-sm ${u.status === "active" ? "text-ok" : "text-bad"}`}>{u.status === "active" ? "Ativo" : "Suspenso"}</span></div>
           <div className="flex flex-wrap gap-2">
             {u.status === "active" ? <Button variant="ghost" disabled={busy} onClick={() => void act(u.id, "suspend")}>Suspender</Button> : <Button variant="ghost" disabled={busy} onClick={() => void act(u.id, "activate")}>Ativar</Button>}
-            {sure === u.id ? <Button variant="danger" disabled={busy} onClick={() => void act(u.id, "delete")}>Confirmar exclusão</Button> : <Button variant="danger" disabled={busy} onClick={() => setSure(u.id)}>Excluir acesso</Button>}
+            <Button variant="danger" disabled={busy} onClick={() => setSure(sure === u.id ? null : u.id)}>Excluir acesso</Button>
           </div>
+          {sure === u.id && <Reauth mfa={false} danger label="Confirmar exclusão" onConfirm={async (t) => { await P(`/users/${u.id}`, { method: "DELETE", headers: proof(t) }); setMsg("Acesso excluído."); setSure(null); await load(); }} />}
         </Card>))}
     </div>
   );
@@ -268,7 +274,7 @@ function SettingsTab() {
           <Field label="Link de pagamento PIX (opcional, https://…)" hint="Ex.: link de cobrança do seu banco."><Input value={f.pixLink} onChange={(e) => set({ pixLink: e.target.value })} /></Field>
           <Field label="WhatsApp do suporte (só números, com 55 e DDD)"><Input inputMode="numeric" value={f.supportWhatsapp} onChange={(e) => set({ supportWhatsapp: e.target.value.replace(/\D/g, "") })} placeholder="5575999660733" /></Field>
         </div>
-        <Button disabled={busy} onClick={async () => { setMsg(null); if (await run(() => P("/settings", { method: "PUT", body: f }))) { setMsg("Configurações salvas."); await loadPreview(); } }}>Salvar</Button>
+        <Reauth mfa={false} label="Salvar" onConfirm={async (t) => { setMsg(null); await P("/settings", { method: "PUT", body: f, headers: proof(t) }); setMsg("Configurações salvas."); await loadPreview(); }} />
       </Card>
       {preview && <Card className="space-y-1"><h2 className="font-semibold">Conferir o PIX (exemplo de R$ 250,00)</h2><textarea readOnly rows={3} value={preview} className="w-full break-all rounded-[12px] border border-line bg-[var(--field-bg)] p-2 text-xs" aria-label="PIX copia e cola de exemplo" /><p className="text-xs text-mute">Cole no app do seu banco para conferir o nome e a chave antes de divulgar.</p></Card>}
     </div>

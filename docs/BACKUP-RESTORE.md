@@ -24,3 +24,7 @@ O arquivo contém dados pessoais de clientes (LGPD): guarde criptografado, por e
 openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in dump.sql -out dump.sql.enc && shred -u dump.sql
 ```
 Para restaurar um dump: `npx wrangler d1 create naregua-restore` e `npx wrangler d1 execute naregua-restore --remote --file=dump.sql`; valide contagens (`appointments`, `payments`) antes de apontar o `database_id` para o banco novo.
+
+## Ensaio de restauração (2026-12-25)
+Feito num banco **local** (não no de produção): estrutura completa (migrações 0001–0015) com dados de teste → `d1 export` → restauração num banco vazio → comparação de todas as tabelas. Resultado: 141 objetos (tabelas, índices, gatilhos) e 527 linhas iguais, `integrity_check` ok, nenhuma chave estrangeira quebrada; a cópia cifrada com `openssl` abriu idêntica.
+**Ainda não ensaiado:** o Time Travel do D1 na nuvem (`time-travel restore`) e o export do banco real. Repita o ensaio a cada 3 meses.

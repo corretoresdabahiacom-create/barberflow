@@ -7,7 +7,7 @@ export const publicSiteRoutes = new Hono<AppEnv>();
 
 export async function loadPublishedSite(db: D1Database, slug: string) {
   if (!SLUG_RE.test(slug) || slug.length < 3 || slug.length > 60) return null;
-  const row = await db.prepare("SELECT organization_id, published, published_at FROM org_sites WHERE slug = ? AND status = 'published'").bind(slug) // tenant-ok: o slug público identifica a barbearia; só sai conteúdo publicado
+  const row = await db.prepare("SELECT s.organization_id, s.published, s.published_at FROM org_sites s JOIN organizations o ON o.id = s.organization_id WHERE s.slug = ? AND s.status = 'published' AND o.status = 'active'").bind(slug) // tenant-ok: o slug público identifica a barbearia; só sai conteúdo publicado
     .first<{ organization_id: string; published: string | null; published_at: string | null }>();
   if (!row?.published) return null;
   const content = contentSchema.safeParse(JSON.parse(row.published));

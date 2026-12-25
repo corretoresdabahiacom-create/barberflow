@@ -18,7 +18,7 @@ const KIND_LABEL: Record<string, string> = {
 const STATUS_LABEL: Record<string, string> = { open: "Aberto", in_progress: "Em análise", done: "Concluído", rejected: "Não atendido" };
 
 /** Confirmação de identidade para ações sensíveis: senha de novo (ou Google) e, se ativa, o código 2FA. */
-function Reauth({ mfa, label, danger, onConfirm }: { mfa: boolean; label: string; danger?: boolean; onConfirm: (token: string, code?: string) => Promise<void> }) {
+export function Reauth({ mfa, label, danger, onConfirm }: { mfa: boolean; label: string; danger?: boolean; onConfirm: (token: string, code?: string) => Promise<void> }) {
   const auth = useAuth();
   const [pw, setPw] = useState("");
   const [code, setCode] = useState("");
@@ -141,6 +141,7 @@ function Mfa({ sec, reload, onMsg }: { sec: Security; reload: () => Promise<void
   const [setup, setSetup] = useState<{ secret: string; uri: string; qr: string } | null>(null);
   const [code, setCode] = useState("");
   const [codes, setCodes] = useState<string[] | null>(null);
+  const [ask, setAsk] = useState(false);
   const { busy, error, run } = useAsync();
   if (!sec.mfa.available && !sec.mfa.enabled) {
     return <Card className="space-y-1"><h2 className="font-semibold">Verificação em duas etapas</h2><p className="text-sm text-mute">Ainda não disponível neste servidor.</p></Card>;
@@ -158,10 +159,11 @@ function Mfa({ sec, reload, onMsg }: { sec: Security; reload: () => Promise<void
           <Button onClick={() => setCodes(null)}>Já guardei</Button>
         </div>
       )}
-      {!sec.mfa.enabled && !setup && <Button disabled={busy} onClick={() => void run(async () => {
-        const r = await api<{ secret: string; uri: string }>("/me/mfa/setup", { method: "POST", auth: true });
-        setSetup({ ...r, qr: await QRCode.toDataURL(r.uri, { margin: 2, width: 240 }) });
-      })}>Ativar verificação em duas etapas</Button>}
+      {!sec.mfa.enabled && !setup && !ask && <Button onClick={() => setAsk(true)}>Ativar verificação em duas etapas</Button>}
+      {!sec.mfa.enabled && !setup && ask && <Reauth mfa={false} label="Continuar" onConfirm={async (token) => {
+        const r = await api<{ secret: string; uri: string }>("/me/mfa/setup", { method: "POST", auth: true, headers: { "X-Reauth-Token": token } });
+        setSetup({ ...r, qr: await QRCode.toDataURL(r.uri, { margin: 2, width: 240 }) }); setAsk(false);
+      }} />}
       {!sec.mfa.enabled && setup && (
         <div className="space-y-2">
           <p className="text-sm">1. No aplicativo autenticador, toque em adicionar e leia o QR code (ou digite a chave).</p>

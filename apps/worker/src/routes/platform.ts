@@ -8,9 +8,10 @@ import { HttpError, notFound, parseBody, parseQuery } from "../lib/http";
 import { isoNow } from "../lib/util";
 import { loadSettings, paymentInfo, registerPayment, suspendOverdue, GRACE_DAYS } from "../domain/billing";
 import { pixPayload } from "../domain/pix";
-import { OWNER_ADMIN_EMAILS, adminEmails, anonymizeUserStmts, mfaSecret, purgeOrganizationStmts } from "../domain/privacy";
+import { OWNER_ADMIN_EMAILS, adminEmails, alertAdmins, anonymizeUserStmts, mfaSecret, purgeOrganizationStmts } from "../domain/privacy";
 import { notifyStmt } from "../lib/audit";
 import { newId } from "../lib/util";
+import { requireRecentLogin } from "./security";
 
 /** Administração da plataforma (você, operador do SaaS): planos e assinaturas. Lista de e-mails por variável de ambiente. */
 export const platformRoutes = new Hono<AppEnv>();
@@ -243,6 +244,7 @@ platformRoutes.get("/payments", async (c) => {
 });
 
 platformRoutes.post("/payments/:id/void", async (c) => {
+  await requireRecentLogin(c, c.get("user")); // ação crítica: senha de novo
   const user = c.get("user");
   const now = isoNow(c.get("deps").now());
   const r = await c.env.DB.prepare("UPDATE platform_payments SET status = 'voided' WHERE id = ? AND status = 'confirmed'").bind(c.req.param("id")).run();
@@ -282,6 +284,7 @@ platformRoutes.post("/orgs/:orgId/activate", async (c) => {
 
 /** Exclusão definitiva da conta e de TODOS os dados da barbearia. Exige digitar o nome da conta. Mantém: histórico financeiro da plataforma e trilha de auditoria. */
 platformRoutes.delete("/orgs/:orgId", async (c) => {
+  await requireRecentLogin(c, c.get("user")); // ação crítica: senha de novo
   const user = c.get("user"); const org = await loadOrg(c); const now = isoNow(c.get("deps").now());
   const b = await parseBody(c, z.object({ confirmName: z.string().max(200) }).strict());
   if (b.confirmName.trim() !== org.name) throw new HttpError(400, "confirm_mismatch", "Digite o nome exato da barbearia para confirmar a exclusão");
@@ -335,6 +338,7 @@ platformRoutes.post("/users/:userId/activate", async (c) => {
 
 /** "Excluir acesso": remove os vínculos com barbearias e dados pessoais do login e o bloqueia. A linha do usuário fica anonimizada (referências históricas continuam válidas). */
 platformRoutes.delete("/users/:userId", async (c) => {
+  await requireRecentLogin(c, c.get("user")); // ação crítica: senha de novo
   const actor = c.get("user"); const u = await loadTargetUser(c); const now = isoNow(c.get("deps").now());
   await c.env.DB.batch([
     ...anonymizeUserStmts(c.env.DB, u.id, Math.floor(c.get("deps").now().getTime() / 1000), now, { freeLogin: false }),
@@ -358,6 +362,7 @@ platformRoutes.get("/settings", async (c) => {
 });
 
 platformRoutes.put("/settings", async (c) => {
+  await requireRecentLogin(c, c.get("user")); // ação crítica: senha de novo
   const user = c.get("user"); const b = await parseBody(c, settingsBody); const now = isoNow(c.get("deps").now());
   const entries: [string, string][] = [["pix_key", b.pixKey], ["pix_name", b.pixName], ["pix_city", b.pixCity], ["pix_link", b.pixLink], ["support_whatsapp", b.supportWhatsapp]];
   await c.env.DB.batch([
@@ -366,6 +371,7 @@ platformRoutes.put("/settings", async (c) => {
       : c.env.DB.prepare("INSERT INTO platform_settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at").bind(k, v, now)),
     auditStmt(c.env.DB, { orgId: null, actorUserId: user.id, action: "platform.settings_updated", entity: "platform_settings", now }),
   ]);
+  await alertAdmins(c.env.DB, c.env, "Dados do PIX/suporte alterados", `As configurações de recebimento da plataforma foram alteradas por ${user.email ?? "um administrador"}. Confira em Painel do desenvolvedor › PIX e suporte.`, now);
   const s = await loadSettings(c.env.DB);
   return c.json({ ok: true, preview: paymentInfo(s, 25000, "preview") });
 });
@@ -473,7 +479,8 @@ platformRoutes.get("/security-events", async (c) => {
   const { results } = await c.env.DB.prepare(
     `SELECT a.action, a.entity, a.entity_id, a.created_at, a.organization_id, u.email AS actor_email FROM audit_logs a LEFT JOIN users u ON u.id = a.actor_user_id
       WHERE a.action IN ('mfa.locked','mfa.disabled','mfa.enabled','mfa.recovery_used','session.revoked_all','user.deleted','user.deleted_by_holder','user.suspended',
-                         'org.deleted','org.deleted_by_owner','customer.exported','user.exported','incident.created','incident.holders_notified','privacy_request.created','member.added','member.updated','member.removed')
+                         'org.deleted','org.deleted_by_owner','customer.exported','user.exported','incident.created','incident.holders_notified','privacy_request.created','member.added','member.updated','member.removed',
+                         'customer.bulk_read','session.revoked_password_change','platform.settings_updated','platform.payment_voided')
       ORDER BY a.created_at DESC LIMIT 200`,
   ).all(); // tenant-ok: visão da plataforma sobre a trilha de auditoria (administrador com 2FA)
   return c.json({ events: results });

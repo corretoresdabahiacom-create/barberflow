@@ -37,10 +37,9 @@
 ## Limitações honestas
 - **Rate limit em memória por isolate**: serve como freio, não como barreira; a barreira real é Turnstile + limites no banco.
 - **CPU de 10 ms** do plano Free não foi medida (só em produção). A verificação RSA é a operação mais cara por requisição.
-- Nenhum teste de carga, pentest ou revisão externa foi feito.
+- Testes de invasão automáticos próprios (ADR-043 a 046) rodam a cada deploy; nenhuma revisão por empresa externa foi feita.
 - Firebase e Turnstile **não foram exercitados contra os serviços reais** (sem credenciais).
 - Chat por polling (sem WebSocket) consome leituras do D1; push é melhor esforço, sem retry. Mensagens de chat **não são criptografadas de ponta a ponta** (a barbearia e o operador do sistema podem lê-las) — dizer isso ao usuário.
-- Sem MFA nesta fase (Firebase suporta; não configurado).
 - D1 remoto não foi testado: atomicidade de `batch()` foi comprovada somente no emulador local.
 
 ## Revisão de 2026-12-07 (pós-primeiro deploy)
@@ -55,7 +54,7 @@ Conferido nesta rodada:
 - Criar barbearia exige e-mail verificado; administração da plataforma só por e-mail verificado: o do desenvolvedor (nalmdpro@gmail.com, fixo no código) e os de `PLATFORM_ADMIN_EMAILS` (404 para os demais).
 
 Limitações assumidas (não resolvidas):
-- Rate limit em memória por isolate é best-effort; a barreira forte é Turnstile + limites no banco. Para limite global, usar a regra de rate limiting da Cloudflare (plano gratuito permite 1 regra).
+- Rate limit em memória por isolate é best-effort. Desde o ADR-046 há também o limitador nativo da Cloudflare por IP (`RL_API` 600/min, `RL_AUTH` 60/min), contado por data center, não no mundo todo.
 - `COOP` não é definido de propósito: `signInWithPopup` do Firebase precisa de `window.opener`.
 - Nada disso foi testado contra Firebase/Cloudflare reais além do deploy.
 
@@ -95,3 +94,34 @@ Auditoria do código + correções. Status pela regra "só aprovado o que foi te
 Corrigido nesta revisão (bug real): excluir uma barbearia com qualquer agendamento falhava (gatilhos append-only bloqueavam o DELETE). Agora a exclusão marca a organização em `org_purges` dentro da mesma transação; fora dela, as tabelas continuam protegidas (teste).
 
 Riscos residuais: o login por senha acontece no Google (não auditável aqui); rate limit de criação de sessão é em memória (por isolate); quem tem acesso ao painel da Cloudflare (banco + segredos) consegue ler dados — proteja essa conta com 2FA.
+
+## Auditoria de 2026-12-25 (ADR-046) — matriz atual (substitui a de 2026-12-15)
+APROVADO só para o que foi executado. "Local" = cópia do sistema no ambiente de desenvolvimento; a produção não foi atacada.
+
+| Requisito | Situação | Evidência | Pendência |
+|---|---|---|---|
+| RLS | NÃO APLICÁVEL | O D1 não tem RLS. No lugar: isolamento no servidor + chaves e gatilhos no banco | — |
+| Isolamento entre usuários e barbearias | APROVADO | `isolation`, `pentest*` (inclui 8 atacantes simultâneos); desligar o filtro faz o teste falhar | — |
+| Senhas | PARCIAL | Senha só no Firebase; regra no app: 8+ caracteres, comuns e vazadas recusadas | Política de senha e proteção contra enumeração se ligam no Firebase |
+| Recuperação de conta | PARCIAL | Mensagem única; sessões antigas caem no login seguinte à troca (teste) | Link/e-mail são do Google, não testados aqui |
+| Sessões | APROVADO | `security.test.ts`, `pentest3` 3.4 | — |
+| MFA administrativo | PARCIAL | Exigida no painel, 5 erros bloqueiam, ativação pede senha (testes) | Depende de `MFA_SECRET`/`AI_KEY_SECRET` no servidor e de o administrador ativar |
+| APIs | APROVADO | Varredura de todas as rotas; 1.200 pedidos simultâneos por HTTP local: 0 erro interno, 0 vazamento; limitador nativo barrou o excesso | Contagem por data center, aproximada |
+| Segredos expostos | APROVADO | Varredura no repositório, no histórico do git e no site gerado; token da Cloudflare só nos passos que o usam | — |
+| Cabeçalhos/CORS/CSP | APROVADO (local) | Conferidos por HTTP; nenhum bloqueio de CSP no navegador | Conferir em produção |
+| Uploads | APROVADO | `pentest2` (imagem disfarçada), limite da galeria sob corrida | — |
+| LGPD (direitos do titular) | APROVADO (técnico) | Exportar, excluir, revogar em todos os canais, pedidos com protocolo; IP apagado em 6 meses | Validação por advogado(a) |
+| Cookies | APROVADO (local) | Navegador real: três opções iguais, nada opcional marcado, 0 pedido externo antes da escolha, recusa respeitada | — |
+| Exclusão de conta | APROVADO | `security.test.ts`, `billing.test.ts` | — |
+| Incidentes | APROVADO (procedimento) | Registro não apagável e aviso no app (teste); `INCIDENT-RESPONSE.md` | Comunicação à ANPD é manual |
+| Auditoria administrativa | APROVADO | Trilha imutável (teste), PIX/estorno/exclusões pedem a senha de novo | — |
+| Backups | PARCIAL | Exportação e restauração ensaiadas localmente, tabelas idênticas | Ensaiar o Time Travel na nuvem |
+| Privacidade, Termos, transparência comercial | PARCIAL | Textos coerentes com o código; cancelamento e reembolso acessíveis | Dados da empresa (`VITE_OPERATOR_*`) e revisão jurídica |
+| Crianças e adolescentes | PARCIAL | Termo proíbe; foto exige 18+ | Não há verificação de idade no agendamento |
+| SAST e dependências no CI | APROVADO | `.semgrep.yml` (cada regra provada com código ruim); `pnpm audit` limpo | — |
+| Branch protegida no GitHub | REPROVADO | API do GitHub: "Branch not protected" | Ligar em Settings → Branches |
+
+**Riscos residuais:** sem SMS (pago) não há prova de posse do telefone; um ataque distribuído (muitos IPs) pode esgotar a cota diária gratuita da Cloudflare e tirar o app do ar até o dia seguinte, sem expor dados; a sessão roubada cai quando o titular entra com a senha nova, não no instante da troca; quem controla a conta da Cloudflare ou do Google controla os dados.
+
+**Indicadores (mensal):** bloqueios de 2FA, alertas de leitura em massa, pedidos LGPD fora do prazo (meta 0), vulnerabilidades altas abertas (meta 0), incidentes abertos.
+**Auditorias:** a cada deploy, testes de invasão + SAST + segredos; mensal, painel Segurança e lista de administradores; trimestral, ensaio de restauração e troca de segredos; anual, revisão jurídica.

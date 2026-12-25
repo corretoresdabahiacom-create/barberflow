@@ -1,9 +1,14 @@
 export interface Env {
   DB: D1Database;
   ASSETS?: Fetcher;
+  /** Limitadores nativos da Cloudflare (wrangler.jsonc › ratelimits). Opcionais: sem eles o app funciona só com os limites internos. */
+  RL_API?: RateLimit;
+  RL_AUTH?: RateLimit;
   ENVIRONMENT: string;
   APP_NAME: string;
   FIREBASE_PROJECT_ID: string;
+  /** Chave PÚBLICA da API web do Firebase (a mesma do site): usada só para perguntar ao Google quando a senha mudou. */
+  FIREBASE_API_KEY?: string;
   TURNSTILE_SITE_KEY: string;
   /** Segredo do Turnstile: definir com `wrangler secret put`. Nunca em vars/repositório. */
   TURNSTILE_SECRET_KEY?: string;
@@ -126,6 +131,8 @@ export interface TokenClaims {
 
 export interface AppDeps {
   verifyToken: (token: string, env: Env) => Promise<TokenClaims | null>;
+  /** Instante (ms) da última troca de senha/revogação da conta no Firebase, ou null se não deu para saber. Nunca lança. */
+  passwordChangedAt: (token: string, env: Env) => Promise<number | null>;
   verifyTurnstile: (token: string | undefined, ip: string | null, env: Env) => Promise<boolean>;
   now: () => Date;
   email: EmailSender;

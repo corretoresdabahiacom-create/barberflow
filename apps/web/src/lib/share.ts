@@ -10,7 +10,7 @@ export function waLink(phone: string | null | undefined, text: string): string |
 export const mapsLink = (addr: string | null | undefined): string | null => (addr ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr)}` : null);
 
 const fmt = (iso: string) => new Date(iso).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
-const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
+const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r\n|\r|\n/g, "\\n");
 
 /** Baixa um evento .ics (abre no calendário do celular/computador). */
 export function downloadIcs(o: { id: string; title: string; startsAt: string; endsAt?: string; location?: string | null; description?: string }): void {

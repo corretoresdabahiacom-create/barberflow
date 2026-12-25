@@ -3,9 +3,9 @@ import { z } from "zod";
 import { normalizeEmail, normalizePhone } from "@naregua/shared";
 import type { AppEnv } from "../auth/middleware";
 import { requirePerm } from "../auth/rbac";
-import { auditStmt } from "../lib/audit";
+import { auditStmt, notifyOwnersStmt } from "../lib/audit";
 import { consentStmts } from "../domain/customers";
-import { HttpError, notFound, parseBody, parseQuery } from "../lib/http";
+import { HttpError, notFound, parseBody, parseQuery, rateLimit } from "../lib/http";
 import { isoNow, newId } from "../lib/util";
 
 export const customerRoutes = new Hono<AppEnv>();
@@ -16,6 +16,17 @@ customerRoutes.get("/customers", async (c) => {
   const org = c.get("org");
   requirePerm(org, "customer.read");
   const q = parseQuery(c, z.object({ q: z.string().trim().max(80).optional(), limit: z.coerce.number().int().min(1).max(100).default(50), offset: z.coerce.number().int().min(0).max(100000).default(0) }));
+  // Freio e alerta de cópia em massa: o app só mostra a primeira página; quem folheia a lista inteira está copiando.
+  const now = c.get("deps").now(); const user = c.get("user");
+  if (q.offset > 0) rateLimit(`customers-page:${user.id}`, 100, 60 * 60_000, now.getTime());
+  if (q.offset >= 200) {
+    const day = isoNow(new Date(now.getTime() - 24 * 3600_000));
+    const seen = await c.env.DB.prepare("SELECT 1 AS x FROM audit_logs WHERE organization_id = ? AND actor_user_id = ? AND action = 'customer.bulk_read' AND created_at > ?").bind(org.id, user.id, day).first();
+    if (!seen) await c.env.DB.batch([
+      auditStmt(c.env.DB, { orgId: org.id, actorUserId: user.id, action: "customer.bulk_read", entity: "customer", now: isoNow(now) }),
+      notifyOwnersStmt(c.env.DB, { orgId: org.id, title: "Leitura em massa da lista de clientes", body: `${user.email ?? "Uma pessoa da equipe"} está lendo a lista de clientes inteira. Se não era esperado, suspenda o acesso em Equipe.`, now: isoNow(now) }),
+    ]);
+  }
   const binds: (string | number)[] = [org.id];
   let where = "status <> 'anonymized'";
   if (q.q) {

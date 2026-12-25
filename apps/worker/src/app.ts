@@ -82,7 +82,14 @@ async function serveCard(c: import("hono").Context<AppEnv>, slug: string): Promi
  * Mesma CSP de apps/web/public/_headers (um teste confere que são iguais). Aplicada às páginas HTML que o Worker monta
  * (/s, /k e subdomínios), que não passam pelo _headers dos arquivos estáticos.
  */
-export const HTML_CSP = "default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://apis.google.com https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/ https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://firebaseinstallations.googleapis.com https://recaptchaenterprise.googleapis.com https://api.pwnedpasswords.com https://cloudflareinsights.com; frame-src https://challenges.cloudflare.com https://*.firebaseapp.com https://accounts.google.com https://www.google.com/recaptcha/ https://recaptcha.google.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests";
+export const HTML_CSP = "default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://apis.google.com https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/ https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://firebaseinstallations.googleapis.com https://recaptchaenterprise.googleapis.com https://api.pwnedpasswords.com https://cloudflareinsights.com; frame-src https://challenges.cloudflare.com https://*.firebaseapp.com https://accounts.google.com https://www.google.com/recaptcha/ https://recaptcha.google.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests";
+
+/** Limites garantidos por gatilho no banco (migração 0015): valem também para pedidos simultâneos. */
+const DB_LIMITS: Record<string, string> = {
+  plan_limit: "Limite do plano atingido. Fale com o suporte para mudar de plano.",
+  org_limit: "Limite de barbearias por conta atingido",
+  gallery_full: "A galeria do site está cheia",
+};
 
 export function createApp(deps: AppDeps): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
@@ -98,6 +105,17 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
     c.header("Permissions-Policy", "camera=(self), microphone=(), geolocation=(), payment=()");
     if ((c.res.headers.get("content-type") ?? "").includes("text/html") && !c.res.headers.has("Content-Security-Policy")) c.header("Content-Security-Policy", HTML_CSP);
     if (!c.res.headers.has("Cache-Control")) c.header("Cache-Control", "no-store");
+  });
+
+  // Limitador nativo da Cloudflare, por IP: barra a enxurrada ANTES de tocar no banco. Folgado porque um Wi-Fi ou operadora
+  // de celular põe muita gente no mesmo IP. Sem o binding (testes) ou se ele falhar, o app continua: os outros limites seguem valendo.
+  app.use("*", async (c, next) => {
+    const limiter = c.req.path.startsWith("/api/auth/") ? c.env.RL_AUTH : c.env.RL_API;
+    const ip = c.req.header("cf-connecting-ip");
+    const ok = !limiter || !ip || (await limiter.limit({ key: ip.includes(":") ? ip.split(":").slice(0, 4).join(":") : ip }) // IPv6: uma pessoa tem um bloco /64 inteiro
+      .catch(() => ({ success: true }))).success;
+    if (!ok) throw new HttpError(429, "rate_limited", "Muitas tentativas. Aguarde um minuto.");
+    await next();
   });
 
   app.use(
@@ -130,7 +148,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   // Subdomínio próprio de cada barbearia (slug.SITE_BASE_DOMAIN): a raiz "/" mostra o site publicado; o resto (assets, /api, /b/...) é o mesmo app.
   app.use("*", async (c, next) => {
     const slug = siteSubdomain(c.req.header("host"), c.env.SITE_BASE_DOMAIN);
-    if (c.req.method === "GET" && c.req.path === "/") {
+    if (["GET", "HEAD"].includes(c.req.method) && c.req.path === "/") {
       if (slug) return serveSite(c, slug, true);
       // "/" passa pelo Worker (para reconhecer o subdomínio); nos demais hosts devolve o app normalmente
       if (c.env.ASSETS) return c.env.ASSETS.fetch(c.req.raw);
@@ -149,6 +167,8 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
     if (err instanceof ZodError) {
       return c.json({ error: { code: "validation_error", message: "Dados inválidos" } }, 400);
     }
+    const limit = Object.keys(DB_LIMITS).find((k) => err instanceof Error && err.message.includes(k));
+    if (limit) return c.json({ error: { code: limit, message: DB_LIMITS[limit] } }, 409);
     // Nunca devolver detalhes internos ao cliente.
     console.error("unhandled_error", err instanceof Error ? err.message : String(err));
     return c.json({ error: { code: "internal_error", message: "Erro interno. Tente novamente." } }, 500);

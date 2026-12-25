@@ -5,7 +5,7 @@ import { mfaEnabled, requireAuth, requireOrg, type AppEnv } from "../auth/middle
 import { checkSecondFactor, purgeOrganizationStmts } from "../domain/privacy";
 import { requireRecentLogin } from "./security";
 import { allowedUnits, requirePerm } from "../auth/rbac";
-import { audit, auditStmt } from "../lib/audit";
+import { audit, auditStmt, notifyOwnersStmt, notifyStmt } from "../lib/audit";
 import { HttpError, notFound, parseBody } from "../lib/http";
 import { isValidTimeZone } from "../lib/time";
 import { inviteCutoff, isoNow, newId } from "../lib/util";
@@ -41,6 +41,7 @@ const slugSchema = z
   .refine((s) => !RESERVED_SLUGS.has(s), "slug reservado");
 
 const MAX_OWNED_ORGS = 3;
+const ROLE_PT: Record<Role, string> = { owner: "dono", unit_admin: "admin da unidade", manager: "gerente", barber: "barbeiro" };
 
 const createOrgBody = z
   .object({
@@ -282,6 +283,8 @@ scoped.post("/members", async (c) => {
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).bind(id, org.id, body.unitId, existing?.id ?? null, existing ? null : email, body.role, existing ? "active" : "invited", body.canReceivePayments ? 1 : 0, now, now),
       auditStmt(c.env.DB, { orgId: org.id, actorUserId: c.get("user").id, action: "member.added", entity: "membership", entityId: id, details: { role: body.role, unitId: body.unitId }, now }),
+      notifyOwnersStmt(c.env.DB, { orgId: org.id, title: "Nova pessoa na equipe", body: `${email} recebeu o acesso de ${ROLE_PT[body.role]}. Se não foi você, remova em Equipe e troque a senha.`, now }),
+      ...(existing ? [notifyStmt(c.env.DB, { userId: existing.id, orgId: org.id, kind: "security", title: "Você entrou em uma equipe", body: `Você recebeu o acesso de ${ROLE_PT[body.role]} em uma barbearia. Se não reconhece, fale com o suporte.`, now })] : []),
     ]);
   } catch (e) {
     if (e instanceof Error && e.message.includes("UNIQUE constraint failed")) throw new HttpError(409, "member_exists", "Esta pessoa já tem vínculo nesta unidade");
@@ -302,9 +305,9 @@ scoped.patch("/members/:id", async (c) => {
     c,
     z.object({ role: z.enum(ROLES).optional(), status: z.enum(["active", "suspended"]).optional(), canReceivePayments: z.boolean().optional() }).strict(),
   );
-  const m = await c.env.DB.prepare("SELECT id, role, status, unit_id FROM memberships WHERE organization_id = ? AND id = ?")
+  const m = await c.env.DB.prepare("SELECT id, user_id, role, status, unit_id FROM memberships WHERE organization_id = ? AND id = ?")
     .bind(org.id, c.req.param("id"))
-    .first<{ id: string; role: Role; status: string; unit_id: string | null }>();
+    .first<{ id: string; user_id: string | null; role: Role; status: string; unit_id: string | null }>();
   if (!m) throw notFound();
 
   if (m.role === "owner") {
@@ -323,6 +326,8 @@ scoped.patch("/members/:id", async (c) => {
         WHERE organization_id = ? AND id = ?`,
     ).bind(body.role ?? null, body.status ?? null, body.status ?? null, body.canReceivePayments === undefined ? null : body.canReceivePayments ? 1 : 0, now, org.id, m.id),
     auditStmt(c.env.DB, { orgId: org.id, actorUserId: c.get("user").id, action: "member.updated", entity: "membership", entityId: m.id, details: body, now }),
+    notifyOwnersStmt(c.env.DB, { orgId: org.id, title: "Acesso da equipe alterado", body: "O papel, o status ou a permissão de uma pessoa da equipe mudou. Se não foi você, confira em Equipe e troque a senha.", now }),
+    ...(m.user_id && m.role !== "owner" ? [notifyStmt(c.env.DB, { userId: m.user_id, orgId: org.id, kind: "security", title: "Seu acesso mudou", body: "O dono da barbearia alterou o seu papel, status ou permissão.", now })] : []),
   ]);
   return c.json({ ok: true });
 });

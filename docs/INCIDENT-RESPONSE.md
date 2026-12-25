@@ -33,7 +33,7 @@ Base: LGPD art. 48 e Resolução CD/ANPD nº 15/2024. **Rascunho: validar com ad
 Descrição do incidente; dados e titulares afetados (número estimado); medidas técnicas de segurança antes do incidente; riscos; motivo de eventual demora; medidas para reverter/mitigar; data da ciência; contato do encarregado.
 
 ## Alertas que o sistema já gera
-Novo acesso em aparelho desconhecido (titular); 5 códigos 2FA errados (titular + administradores); uso de código de recuperação (titular); ativação/desativação de 2FA (titular); novo pedido LGPD (administradores); eventos sensíveis listados em `/plataforma` → Segurança.
+Novo acesso em aparelho desconhecido (titular); 5 códigos 2FA errados (titular + administradores); uso de código de recuperação (titular); ativação/desativação de 2FA (titular); novo pedido LGPD (administradores); eventos sensíveis listados em `/plataforma` → Segurança; troca de senha, com queda das sessões antigas (titular); entrada ou mudança de papel na equipe (dono e a pessoa); leitura em massa da lista de clientes (dono); alteração do PIX da plataforma (administradores).
 
 ## Ainda não automatizado (fazer manualmente)
-Alerta de exportação em massa de clientes; alerta de alteração de permissões fora do horário; monitoramento de consultas anormais no D1. Revisar o painel Segurança semanalmente.
+Alerta de alteração de permissões fora do horário; monitoramento de consultas anormais no D1. Revisar o painel Segurança semanalmente.

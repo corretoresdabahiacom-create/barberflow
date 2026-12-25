@@ -188,3 +188,17 @@ Os ataques de convite, papel, outra barbearia/unidade, pagamento e horário já 
 - **Convite de equipe vence em 1 ano** (365 dias, prazo definido pelo dono; antes valia para sempre, inclusive para e-mail digitado errado); convidar de novo renova. Reativar um convite suspenso volta a "convite", não a vínculo sem pessoa.
 - Teste percorre TODAS as rotas públicas automaticamente; rota pública nova já nasce vigiada.
 - CSRF e injeção (SQL/HTML) ficaram como estavam: já têm duas camadas cada (SameSite=Strict + origem; parâmetros + regra estática no CI; escape + CSP).
+
+## ADR-046 — Auditoria completa e invasões simultâneas (2026-12-25)
+`pentest3.test.ts`: 14 falhas provadas antes de corrigir, mais uma (cliente fantasma) achada pelo cenário com 8 atacantes ao mesmo tempo.
+- **Limites furados por pedidos simultâneos** (plano, 3 barbearias por conta, 8 fotos) e reativação de profissional sem conferir o plano: viraram gatilhos (migração 0015) → 409.
+- **Golpe por e-mail:** o "primeiro nome" digitado por qualquer um (link, chave PIX) ia no lembrete assinado pela barbearia; agora só letras, senão "cliente".
+- **Ações críticas da plataforma** (PIX, estorno, excluir conta/acesso) e **ativar 2FA** pedem a senha de novo; mudar o PIX avisa os administradores.
+- **Troca de senha:** no login o servidor pergunta ao Firebase quando a senha mudou e revoga as sessões anteriores. Se o Google não responder, o login segue (registrado no log).
+- **Cliente fantasma:** agendamento que falha não deixa cadastro nem consentimento.
+- **Outros:** `/indicators` dava erro 500 para gerente/filtro de unidade; site de barbearia suspensa continuava no ar; recusa de promoções só valia para e-mail; admin de uma unidade alterava preço de profissional compartilhado (agora exige todas as unidades; bloqueio de agenda segue com uma); calendário `.ics` não escapava `;`; `HEAD /` respondia 404.
+- **Retenção:** IP apagado após 6 meses e sessões após 90 dias (a política prometia, o código não fazia). A auditoria continua imutável exceto por essa limpeza de IP.
+- **Alertas:** equipe alterada e leitura em massa de clientes (com freio de 100 páginas/hora).
+- **Limitador nativo da Cloudflare** por IP, antes do banco; folgado por causa de Wi-Fi/operadora compartilhados. Se faltar ou falhar, o app continua.
+- **CI:** o token da Cloudflare era visível na instalação de pacotes de terceiros; agora só nos passos que o usam. Actions fixadas por hash, SAST com regras próprias, auditoria inclui dependências de teste (`ws` corrigido).
+- **CSP:** imagens só do próprio app (`img-src 'self' data:`).

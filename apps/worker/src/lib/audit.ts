@@ -46,6 +46,15 @@ export function notifyStmt(
     .bind(newId(), n.userId, n.orgId, n.kind, n.title, n.body ?? null, n.now);
 }
 
+/** Avisa os donos da barbearia sobre um evento de segurança. */
+export function notifyOwnersStmt(db: D1Database, n: { orgId: string; title: string; body: string; now: string }): D1PreparedStatement {
+  return db.prepare(
+    `INSERT INTO notifications (id, user_id, organization_id, kind, title, body, read_at, created_at)
+     SELECT lower(hex(randomblob(16))), m.user_id, m.organization_id, 'security', ?, ?, NULL, ? FROM memberships m
+      WHERE m.organization_id = ? AND m.role = 'owner' AND m.status = 'active' AND m.user_id IS NOT NULL`,
+  ).bind(n.title, n.body, n.now, n.orgId);
+}
+
 /** Quem da equipe deve ser avisado sobre um agendamento: donos, admins/gerentes da unidade e o profissional. */
 export async function staffToNotify(
   db: D1Database,

@@ -184,6 +184,12 @@ publicRoutes.post("/units/:slug/appointments", async (c) => {
 
   const nowIso = toIso(nowMs);
   const customer = await findOrCreateCustomer(c.env.DB, orgId, { name: body.customer.name, phone: body.customer.phone, email: emailNorm }, nowIso, "public");
+  const token = randomToken(24);
+  const appt = await createAppointment({
+    db: c.env.DB, unit, professionalId: body.professionalId, customerId: customer.id, newCustomer: customer.created, serviceIds: body.serviceIds,
+    startsAtMs: startMs, source: "public", actorUserId: null, actorKind: "customer",
+    cancelTokenHash: await sha256Hex(token), nowMs, ip, limit,
+  });
   if (body.marketingConsent) {
     // Sem login, o consentimento só vale para quem nunca se manifestou: um terceiro não desfaz a recusa de ninguém.
     const { results: said } = await c.env.DB.prepare("SELECT DISTINCT channel FROM customer_consents WHERE organization_id = ? AND customer_id = ? AND purpose = 'marketing'")
@@ -192,13 +198,6 @@ publicRoutes.post("/units/:slug/appointments", async (c) => {
     const stmts = consentStmts(c.env.DB, orgId, customer.id, { email: customer.sameEmail && fresh("email"), whatsapp: fresh("whatsapp") }, true, "public_booking", nowIso);
     if (stmts.length) await c.env.DB.batch(stmts);
   }
-
-  const token = randomToken(24);
-  const appt = await createAppointment({
-    db: c.env.DB, unit, professionalId: body.professionalId, customerId: customer.id, serviceIds: body.serviceIds,
-    startsAtMs: startMs, source: "public", actorUserId: null, actorKind: "customer",
-    cancelTokenHash: await sha256Hex(token), nowMs, ip, limit,
-  });
   c.header("Cache-Control", "no-store");
   return c.json({ appointment: appt, cancelToken: token, cancelWindowMin: unit.cancel_window_min }, 201);
 });

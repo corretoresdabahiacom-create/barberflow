@@ -1,0 +1,41 @@
+# SAST do projeto (roda no CI, sem baixar regras de fora). SQL montado por texto é conferido em apps/worker/test/static-tenant.test.ts.
+rules:
+  - id: codigo-dinamico
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: Executar texto como código permite injeção.
+    pattern-either: [{ pattern: "eval(...)" }, { pattern: "new Function(...)" }, { pattern: 'setTimeout("...", ...)' }]
+  - id: html-cru
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: HTML cru na página permite XSS. Use o React normalmente.
+    pattern-either: [{ pattern: "<$T dangerouslySetInnerHTML={...} />" }, { pattern: "$X.innerHTML = ..." }, { pattern: "$X.outerHTML = ..." }, { pattern: "$X.insertAdjacentHTML(...)" }, { pattern: "$X.document.write(...)" }, { pattern: "document.write(...)" }]
+  - id: aleatorio-fraco
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: Math.random é previsível. No servidor use crypto.getRandomValues / randomToken.
+    pattern: Math.random()
+    paths: { include: ["/apps/worker/src/**"] }
+  - id: hash-fraco
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: MD5/SHA-1 não servem para proteger dados.
+    patterns: [{ pattern-either: [{ pattern: 'crypto.subtle.digest("SHA-1", ...)' }, { pattern: 'createHash("md5")' }, { pattern: 'createHash("sha1")' }] }]
+    paths: { include: ["/apps/worker/src/**"] }
+  - id: segredo-no-navegador
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: Senha/token não pode ficar em localStorage/sessionStorage.
+    patterns:
+      - pattern-either: [{ pattern: "localStorage.setItem($K, $V)" }, { pattern: "sessionStorage.setItem($K, $V)" }]
+      - metavariable-regex: { metavariable: "$V", regex: "(?i).*(token|senha|password|secret).*" }
+  - id: comando-com-texto-variavel
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: Comando de shell montado com variável permite injeção. Use execFileSync com lista de argumentos.
+    pattern-either: [{ pattern: "execSync(`...${$X}...`, ...)" }, { pattern: "exec(`...${$X}...`, ...)" }]
+  - id: tls-desligado
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: Nunca desligar a verificação de certificado.
+    pattern: "{ ..., rejectUnauthorized: false, ... }"
